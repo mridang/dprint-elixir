@@ -862,11 +862,20 @@ impl<'a> Conv<'a> {
                 meta.closing = Some(self.closing(n, 1));
                 meta.open = self.child_pos(n, "[");
                 meta.newlines = self.newlines_after(self.child_end(n, "[").unwrap_or(n.start_byte()));
-                Ast::Access {
-                    meta,
-                    target: Box::new(self.expr(field(n, "target")?)?),
-                    key: Box::new(self.expr(field(n, "key")?)?),
+                let target = field(n, "target")?;
+                let key = Box::new(self.expr(field(n, "key")?)?);
+                // `@a[1]` is `@(a[1])`: the grammar binds the access under `@`, which Elixir does not, so the
+                // operator is put back above the access of its operand. Other operators take it as written.
+                if target.kind() == "unary_operator" && self.text(field(target, "operator")?) == "@" {
+                    let operand = field(target, "operand")?;
+                    let access = Ast::Access { meta, target: Box::new(self.expr(operand)?), key };
+                    return Ok(Ast::Unary {
+                        meta: self.meta(target),
+                        op: self.text(field(target, "operator")?).to_string(),
+                        operand: Box::new(access),
+                    });
                 }
+                Ast::Access { meta, target: Box::new(self.expr(target)?), key }
             }
             "anonymous_function" => {
                 let mut meta = meta;
@@ -1376,6 +1385,12 @@ mod tests {
     }
 
     // Recovered constructs
+    #[test]
+    fn unary_operator_over_an_access_takes_the_access_as_its_operand() {
+        assert_eq!(crate::format::format_string("@@x[1]\n", 98).unwrap(), "@@x[1]");
+        assert_eq!(crate::format::format_string("(@(@true)[1])[4]\n", 98).unwrap(), "(@(@true)[1])[4]");
+    }
+
     #[test]
     fn association_under_an_operator_takes_the_operator_into_its_key() {
         assert_eq!(crate::format::format_string("x = %{k :: ey => \"r\"}\n", 98).unwrap(), "x = %{(k :: ey) => \"r\"}");
