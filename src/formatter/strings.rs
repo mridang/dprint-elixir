@@ -1,0 +1,410 @@
+//! Strings, charlists, heredocs, sigils, interpolation, numbers and atoms (formatter.ex,
+//! "Interpolation", "Sigils", "Literals" for atoms, integers and floats, and the string
+//! escaping helpers).
+
+use super::*;
+
+/// `Macro.classify_atom/1` categories used by the formatter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AtomClass {
+    Alias,
+    Identifier,
+    Unquoted,
+    Quoted,
+}
+
+const NOT_CALLABLE: &[&str] = &["%", "%{}", "{}", "<<>>", "...", "..", ".", "..//", "->"];
+const QUOTED_OPERATORS: &[&str] = &["::", "^^^", "~~~", "<|>"];
+const OPERATORS: &[&str] = &[
+    "&", "...", "!", "^", "not", "+", "-", "~~~", "@", "<-", "\\\\", "when", "::", "|", "=", "||",
+    "|||", "or", "&&", "&&&", "and", "==", "!=", "=~", "===", "!==", "<", "<=", ">=", ">", "|>",
+    "<<<", ">>>", "<~", "~>", "<<~", "~>>", "<~>", "<|>", "in", "^^^", "++", "--", "..", "<>", "+++",
+    "---", "*", "/", "**", ".", "//",
+];
+
+/// The class of an atom name, following the ASCII path of `Macro.classify_atom/1`.
+pub fn classify_atom(name: &str) -> AtomClass {
+    if NOT_CALLABLE.contains(&name) {
+        return AtomClass::Unquoted;
+    }
+    if QUOTED_OPERATORS.contains(&name) {
+        return AtomClass::Quoted;
+    }
+    if OPERATORS.contains(&name) {
+        return AtomClass::Unquoted;
+    }
+    if is_identifier(name) {
+        return AtomClass::Identifier;
+    }
+    if is_alias(name) {
+        return AtomClass::Alias;
+    }
+    AtomClass::Quoted
+}
+
+fn is_identifier(name: &str) -> bool {
+    let body = name.strip_suffix(['?', '!']).unwrap_or(name);
+    let mut chars = body.chars();
+    match chars.next() {
+        Some(c) if c.is_ascii_lowercase() || c == '_' => {}
+        _ => return false,
+    }
+    chars.all(|c| c.is_ascii_alphanumeric() || c == '_') && !body.is_empty()
+}
+
+fn is_alias(name: &str) -> bool {
+    !name.is_empty()
+        && name.split('.').all(|piece| {
+            let mut chars = piece.chars();
+            matches!(chars.next(), Some(c) if c.is_ascii_uppercase())
+                && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+        })
+}
+
+/// `Code.Identifier.escape/2` for the quote character `"`.
+fn escape_identifier(text: &str, quote: char) -> String {
+    let mut out = String::new();
+    for c in text.chars() {
+        match c {
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\t' => out.push_str("\\t"),
+            '\r' => out.push_str("\\r"),
+            c if c == quote => {
+                out.push('\\');
+                out.push(c);
+            }
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+/// `Macro.inspect_atom(:key, atom)`: the atom as a keyword key, such as `foo:` or `"foo bar":`.
+pub fn inspect_atom_key(name: &str) -> String {
+    match classify_atom(name) {
+        AtomClass::Alias => format!("\"{name}\":"),
+        AtomClass::Quoted => format!("\"{}\":", escape_identifier(name, '"')),
+        _ => format!("{name}:"),
+    }
+}
+
+/// `Macro.inspect_atom(:remote_call, atom)`: the name of a remote call.
+pub fn inspect_remote_call(name: &str) -> String {
+    match classify_atom(name) {
+        AtomClass::Identifier | AtomClass::Unquoted if !name.is_empty() => name.to_string(),
+        AtomClass::Alias => format!("\"{name}\""),
+        _ => format!("\"{}\"", escape_identifier(name, '"')),
+    }
+}
+
+/// `list_interpolated?/1`: the entries are binaries or `Kernel.to_string/1` calls.
+pub fn list_interpolated(entries: &[Q]) -> bool {
+    entries.iter().all(|entry| match entry {
+        Q::Node { form, args: Args::List(list), .. } => {
+            matches!(remote_parts(form), Some((m, f)) if is_atom(m, "Kernel") && is_atom(f, "to_string")) && list.len() == 1
+        }
+        Q::Binary(_) => true,
+        _ => false,
+    })
+}
+
+/// The quoted expression inside `Kernel.to_string(quoted)`.
+fn to_string_inner(entry: &Q) -> Option<&Q> {
+    match entry {
+        Q::Node { form, args: Args::List(list), .. } => match (remote_parts(form), list.as_slice()) {
+            (Some((m, f)), [quoted]) if is_atom(m, "Kernel") && is_atom(f, "to_string") => Some(quoted),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// The quoted expression of `"::"(Kernel.to_string(quoted), binary)`.
+fn interpolation_inner(entry: &Q) -> Option<&Q> {
+    match entry {
+        Q::Node { form, args: Args::List(list), .. } if is_atom(form, "::") => match list.as_slice() {
+            [to_string, Q::Node { form: bin, args: Args::Context(_), .. }] if is_atom(bin, "binary") => {
+                to_string_inner(to_string)
+            }
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// `interpolated?/1`: the entries are binaries or interpolations.
+pub fn interpolated(entries: &[Q]) -> bool {
+    entries.iter().all(|entry| match entry {
+        Q::Binary(_) => true,
+        other => interpolation_inner(other).is_some(),
+    })
+}
+
+/// `prepend_heredoc_line/1`.
+pub fn prepend_heredoc_line(entries: &[Q]) -> Vec<Q> {
+    let mut out = entries.to_vec();
+    match out.first_mut() {
+        Some(Q::Binary(first)) => *first = format!("\n{first}"),
+        _ => out.insert(0, Q::Binary("\n".to_string())),
+    }
+    out
+}
+
+/// `list_interpolation_to_algebra/5`.
+pub fn list_interpolation_to_algebra(entries: &[Q], escape: &str, state: State, acc: Doc, last: Doc) -> (Doc, State) {
+    let mut state = state;
+    let mut acc = acc;
+    for entry in entries {
+        match entry {
+            Q::Binary(text) => acc = concat(acc, escape_string(text, escape)),
+            other => {
+                let quoted = to_string_inner(other).expect("list interpolations are Kernel.to_string calls");
+                let (doc, next) = interpolation_to_algebra_block(quoted, state);
+                state = next;
+                acc = concat(acc, doc);
+            }
+        }
+    }
+    (concat(acc, last), state)
+}
+
+/// `interpolation_to_algebra/5`.
+pub fn interpolation_to_algebra(entries: &[Q], escape: &str, state: State, acc: &str, last: &str) -> (Doc, State) {
+    interpolation_to_algebra_docs(entries, escape, state, string(acc), string(last))
+}
+
+pub fn interpolation_to_algebra_docs(entries: &[Q], escape: &str, state: State, acc: Doc, last: Doc) -> (Doc, State) {
+    let mut state = state;
+    let mut acc = acc;
+    for entry in entries {
+        match entry {
+            Q::Binary(text) => acc = concat(acc, escape_string(text, escape)),
+            other => {
+                let quoted = interpolation_inner(other).expect("interpolations are Kernel.to_string calls");
+                let (doc, next) = interpolation_to_algebra_block(quoted, state);
+                state = next;
+                acc = concat(acc, doc);
+            }
+        }
+    }
+    (concat(acc, last), state)
+}
+
+/// `interpolation_to_algebra/2`: the block of an interpolation, without line limits.
+fn interpolation_to_algebra_block(quoted: &Q, state: State) -> (Doc, State) {
+    let skip_eol = state.skip_eol;
+    let (doc, state) = block_to_algebra(quoted, State { skip_eol: true, ..state });
+    (no_limit(surround(string("#{"), doc, string("}"))), State { skip_eol, ..state })
+}
+
+/// `closing_sigil_delimiter/1`.
+fn closing_sigil_delimiter(opening: &str) -> Option<&'static str> {
+    match opening {
+        "(" => Some(")"),
+        "[" => Some("]"),
+        "{" => Some("}"),
+        "<" => Some(">"),
+        "\"" => Some("\""),
+        "'" => Some("'"),
+        "|" => Some("|"),
+        "/" => Some("/"),
+        _ => None,
+    }
+}
+
+/// `maybe_sigil_to_algebra/4`. Sigil callbacks (`:sigils` option) are not supported, so the
+/// entries are formatted as they are.
+pub fn maybe_sigil_to_algebra(fun: &str, meta: &Meta, args: &[Q], state: &State) -> Option<(Doc, State)> {
+    let name = fun.strip_prefix("sigil_")?;
+    let [Q::Node { form, args: Args::List(entries), .. }, modifiers] = args else { return None };
+    if !is_atom(form, "<<>>") {
+        return None;
+    }
+    let modifiers = match modifiers {
+        Q::Charlist(text) => text.clone(),
+        Q::List(list) if list.is_empty() => String::new(),
+        _ => return None,
+    };
+    let opening = meta.str("delimiter")?;
+
+    let doc = string(&format!("~{name}{opening}"));
+    let state = state.clone();
+
+    if opening == "\"\"\"" || opening == "'''" {
+        let closing = concat(string(opening), string(&modifiers));
+        let (doc, state) = interpolation_to_algebra_docs(&prepend_heredoc_line(entries), opening, state, doc, closing);
+        return Some((force_unfit(doc), state));
+    }
+
+    let escape = closing_sigil_delimiter(opening)?;
+    let closing = concat(string(escape), string(&modifiers));
+    Some(interpolation_to_algebra_docs(entries, escape, state, doc, closing))
+}
+
+/// `escape_heredoc/2`.
+pub fn escape_heredoc(text: &str, escape: &str) -> Doc {
+    let text = text.replace(escape, &format!("\\{escape}"));
+    let mut lines = vec![String::new()];
+    lines.extend(text.split('\n').map(str::to_string));
+    heredoc_to_algebra(&lines)
+}
+
+/// `escape_string/2`. A three-byte escape is a heredoc delimiter.
+pub fn escape_string(text: &str, escape: &str) -> Doc {
+    let text = text.replace(escape, &format!("\\{escape}"));
+    if escape.len() == 3 {
+        let lines: Vec<String> = text.split('\n').map(str::to_string).collect();
+        return heredoc_to_algebra(&lines);
+    }
+    let lines: Vec<Doc> = text.split('\n').map(|line| string(line)).collect();
+    fold_nested_lines(lines)
+}
+
+/// Lines joined with `nest(line(), :reset)`, as `escape_string/2` does for one-quote strings.
+fn fold_nested_lines(lines: Vec<Doc>) -> Doc {
+    let mut lines = lines.into_iter().rev();
+    let Some(mut acc) = lines.next() else { return empty() };
+    for line_doc in lines {
+        acc = concat(line_doc, concat(nest(line(), Nesting::Reset, NestMode::Always), acc));
+    }
+    acc
+}
+
+/// `heredoc_to_algebra/1`. The first element of `lines` is the empty line that opens a heredoc.
+fn heredoc_to_algebra(lines: &[String]) -> Doc {
+    match lines {
+        [only] => string(only),
+        [first, rest @ ..] if first.is_empty() => {
+            concat(heredoc_line(rest), heredoc_to_algebra(rest))
+        }
+        [first, rest @ ..] => concat(concat(string(first), heredoc_line(rest)), heredoc_to_algebra(rest)),
+        [] => empty(),
+    }
+}
+
+/// `heredoc_line/1`.
+fn heredoc_line(rest: &[String]) -> Doc {
+    match rest {
+        [first, _, ..] if first.is_empty() => nest(line(), Nesting::Reset, NestMode::Always),
+        [first, _, ..] if first == "\r" => nest(line(), Nesting::Reset, NestMode::Always),
+        _ => line(),
+    }
+}
+
+/// `get_charlist_quotes/2`: the opener and the closing quotes of a charlist.
+/// `heredoc` is true for `:heredoc`, otherwise `chunks` are the parts of a regular charlist.
+pub fn get_charlist_quotes(heredoc: bool, chunks: &[String], state: &State) -> (&'static str, &'static str) {
+    if heredoc {
+        return if state.migrate_charlists_as_sigils { ("~c\"\"\"", "\"\"\"") } else { ("'''", "'''") };
+    }
+    if !state.migrate_charlists_as_sigils {
+        return ("'", "'");
+    }
+    if chunks.iter().any(|chunk| chunk.contains('"')) {
+        ("~c'", "'")
+    } else {
+        ("~c\"", "\"")
+    }
+}
+
+/// The literal clause of a charlist `'...'` or `'''...'''`, holding its raw text.
+pub fn charlist_literal_to_algebra(meta: &Meta, text: &str, state: State) -> (Doc, State) {
+    if meta.str("delimiter") == Some("'''") {
+        let (opener, quotes) = get_charlist_quotes(true, &[], &state);
+        let doc = concat(concat(string(opener), escape_heredoc(text, quotes)), string(quotes));
+        return (force_unfit(doc), state);
+    }
+    let (opener, quotes) = get_charlist_quotes(false, &[text.to_string()], &state);
+    let doc = concat(concat(string(opener), escape_string(text, quotes)), string(quotes));
+    (doc, state)
+}
+
+/// The literal clause of a string `"..."` or `"""..."""`, holding its raw text.
+pub fn string_literal_to_algebra(meta: &Meta, text: &str, state: State) -> (Doc, State) {
+    if meta.str("delimiter") == Some("\"\"\"") {
+        let doc = concat(concat(string("\"\"\""), escape_heredoc(text, "\"\"\"")), string("\"\"\""));
+        return (force_unfit(colored(doc, "string", &state)), state);
+    }
+    let doc = concat(concat(string("\""), escape_string(text, "\"")), string("\""));
+    (colored(doc, "string", &state), state)
+}
+
+/// `atom_to_algebra/3`.
+pub fn atom_to_algebra(atom: &str, meta: &Meta, state: &State) -> Doc {
+    match atom {
+        "true" | "false" => colored(string(atom), "boolean", state),
+        "nil" => string("nil"),
+        "\\\\" => {
+            // Since we parse strings without unescaping, the atoms
+            // :\\ and :"\\" have the same representation, so we need
+            // to check the delimiter and handle them accordingly.
+            let text = match meta.str("delimiter") {
+                Some("\"") => ":\"\\\\\"",
+                _ => ":\\\\",
+            };
+            colored(string(text), "atom", state)
+        }
+        _ => {
+            let text = if matches!(classify_atom(atom), AtomClass::Unquoted | AtomClass::Identifier) {
+                format!(":{atom}")
+            } else {
+                format!(":\"{}\"", atom.replace('"', "\\\""))
+            };
+            colored(string(&text), "atom", state)
+        }
+    }
+}
+
+/// `integer_to_algebra/2`. `text` is the source token of the integer.
+pub fn integer_to_algebra(text: &str, state: &State) -> Doc {
+    let formatted = if let Some(rest) = text.strip_prefix("0x") {
+        format!("0x{}", rest.to_uppercase())
+    } else if text.starts_with("0b") || text.starts_with("0o") {
+        text.to_string()
+    } else if text.starts_with('?') {
+        text.to_string()
+    } else {
+        insert_underscores(text)
+    };
+    colored(string(&formatted), "number", state)
+}
+
+/// `float_to_algebra/2`. `text` is the source token of the float.
+pub fn float_to_algebra(text: &str, state: &State) -> Doc {
+    let (int_part, decimal_part) = text.split_once('.').unwrap_or((text, ""));
+    let formatted = format!("{}.{}", insert_underscores(int_part), decimal_part.to_lowercase());
+    colored(string(&formatted), "number", state)
+}
+
+/// `insert_underscores/1`.
+pub fn insert_underscores(digits: &str) -> String {
+    if let Some(rest) = digits.strip_prefix('-') {
+        return format!("-{}", insert_underscores(rest));
+    }
+    if digits.contains('_') {
+        return digits.to_string();
+    }
+    let size = digits.len();
+    if size >= 6 {
+        let offset = size % 3;
+        let (prefix, rest) = digits.split_at(offset);
+        return do_insert_underscores(prefix.to_string(), rest);
+    }
+    digits.to_string()
+}
+
+fn do_insert_underscores(acc: String, rest: &str) -> String {
+    let mut acc = acc;
+    let mut rest = rest;
+    while !rest.is_empty() {
+        let (next, tail) = rest.split_at(3);
+        if acc.is_empty() {
+            acc = next.to_string();
+        } else {
+            acc = format!("{acc}_{next}");
+        }
+        rest = tail;
+    }
+    acc
+}

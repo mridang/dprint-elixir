@@ -12,6 +12,7 @@ pub mod algebra;
 pub mod ast;
 pub mod convert;
 pub mod format;
+pub mod formatter;
 pub mod quoted;
 
 #[derive(Clone, Serialize)]
