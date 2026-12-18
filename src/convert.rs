@@ -306,8 +306,7 @@ fn build(ast: &Ast) -> Res<Q> {
         Ast::Sigil { meta: m, name, parts, modifiers } => {
             let outer = meta(vec![delimiter(m), at(m.pos)]);
             let inner = meta(vec![indentation(m), at(m.pos)]);
-            // The escaped closing delimiter is the plain character, as in strings. Heredoc sigils
-            // keep their escapes.
+            // The escaped closing delimiter is the plain character, as in strings and heredocs.
             let closing = match m.delimiter.as_deref() {
                 Some("(") => Some(")"),
                 Some("[") => Some("]"),
@@ -315,8 +314,7 @@ fn build(ast: &Ast) -> Res<Q> {
                 Some("<") => Some(">"),
                 other => other,
             };
-            let heredoc = matches!(closing, Some("\"\"\"") | Some("'''"));
-            let parts = if heredoc { parts.clone() } else { unescape_parts(parts, closing) };
+            let parts = unescape_parts(parts, closing);
             let body = if parts.is_empty() { Vec::new() } else { string_parts(&parts, false)? };
             // The modifiers are a charlist, or the empty list when there are none.
             let mods = if modifiers.is_empty() { Q::List(Vec::new()) } else { Q::Charlist(modifiers.clone()) };
@@ -1130,6 +1128,11 @@ mod tests {
     fn unary_operand_of_in_is_rearranged_outside_the_in() {
         assert_eq!(crate::format::format_string("!!foo in bar\n", 98).unwrap(), "!((!foo) in bar)");
         assert_eq!(crate::format::format_string("(!foo) in bar\n", 98).unwrap(), "(!foo) in bar");
+    }
+
+    #[test]
+    fn escaped_heredoc_delimiter_in_a_sigil_is_written_back_escaped() {
+        assert_eq!(crate::format::format_string("x = ~S\"\"\"\na\\\"\"\"\n\"\"\"\n", 98).unwrap(), "x = ~S\"\"\"\na\\\"\"\"\n\"\"\"");
     }
 
     #[test]

@@ -490,6 +490,17 @@ impl<'a> Conv<'a> {
         self.swaps.get(&byte).map(String::as_str)
     }
 
+    /// The source text of a node, with the spans `recover` rewrote put back.
+    fn original_text(&self, n: Node) -> String {
+        let range = n.byte_range();
+        let mut text = self.src[range.clone()].to_string();
+        for (pos, original) in self.swaps.range(range.clone()) {
+            let at = pos - range.start;
+            text.replace_range(at..at + original.len(), original);
+        }
+        text
+    }
+
     fn text<'t>(&self, n: Node<'t>) -> &'a str {
         let src: &'a str = self.src;
         &src[n.byte_range()]
@@ -587,7 +598,7 @@ impl<'a> Conv<'a> {
             out.push(Comment {
                 line: pos.line,
                 column: pos.column,
-                text: self.text(c).trim_end_matches('\r').to_string(),
+                text: self.original_text(c).trim_end_matches('\r').to_string(),
                 previous_eol_count: previous,
                 next_eol_count: self.next_eol(c.end_byte()),
             });
@@ -660,14 +671,14 @@ impl<'a> Conv<'a> {
         for c in children(n) {
             match c.kind() {
                 "quoted_content" => {
-                    let text = heredoc.strip(self.text(c));
+                    let text = heredoc.strip(&self.original_text(c));
                     if !text.is_empty() {
                         push_text(&mut parts, &text);
                     }
                 }
                 "escape_sequence" => {
                     heredoc.at_line_start = false;
-                    push_text(&mut parts, self.text(c));
+                    push_text(&mut parts, &self.original_text(c));
                 }
                 "interpolation" => {
                     heredoc.at_line_start = false;
@@ -732,7 +743,7 @@ impl<'a> Conv<'a> {
             }
             "integer" => Ast::Integer { meta: with_token(meta, self.text(n)) },
             "float" => Ast::Float { meta: with_token(meta, self.text(n)) },
-            "char" => Ast::Char { meta: with_token(meta, self.text(n)) },
+            "char" => Ast::Char { meta: with_token(meta, &self.original_text(n)) },
             "atom" => Ast::Atom { meta: with_token(meta, &normalize_identifier(self.text(n))) },
             "boolean" => Ast::Bool { meta, value: self.text(n) == "true" },
             "nil" => Ast::Nil { meta },

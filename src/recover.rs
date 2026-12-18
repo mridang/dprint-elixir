@@ -74,6 +74,18 @@ fn collect(n: Node, src: &str, edits: &mut Vec<Edit>) {
                 }
             }
         }
+        // `\\` in a sigil body: the grammar reads the backslash as an escape of what follows, so a
+        // sigil such as `~S[:\\]` runs on past its closing delimiter. The pair is read back from the source.
+        "sigil" => {
+            let start = n.child_by_field_name("quoted_start").map_or(n.start_byte(), |d| d.end_byte());
+            let end = n.child_by_field_name("quoted_end").filter(|e| !e.is_missing()).map_or(n.end_byte(), |e| e.start_byte());
+            backslash_pairs(src, start, end, edits);
+        }
+        // A sigil the grammar leaves in an error: its body starts after the sigil name and the opening delimiter.
+        "ERROR" if children(n).iter().any(|c| c.kind() == "sigil_name") => {
+            let name = children(n).into_iter().find(|c| c.kind() == "sigil_name").expect("checked above");
+            backslash_pairs(src, name.end_byte() + 1, n.end_byte(), edits);
+        }
         // `in` read as the operator in the middle of a name, as in `invalid`: the keyword has no end
         // boundary in the grammar, so the name is written `__valid` and read back as `invalid`.
         "binary_operator" => {
@@ -97,6 +109,16 @@ fn collect(n: Node, src: &str, edits: &mut Vec<Edit>) {
     let mut cursor = n.walk();
     for child in n.children(&mut cursor) {
         collect(child, src, edits);
+    }
+}
+
+/// Every `\\` pair in `src[start..end]`.
+fn backslash_pairs(src: &str, start: usize, end: usize, edits: &mut Vec<Edit>) {
+    let body = &src[start..end.max(start)];
+    let mut i = 0;
+    while let Some(found) = body[i..].find("\\\\") {
+        edits.push((start + i + found, "\\\\", "aa"));
+        i += found + 2;
     }
 }
 
