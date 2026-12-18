@@ -5,6 +5,7 @@
 //! because the Elixir ones thread `state` through.
 
 use crate::algebra::*;
+use unicode_segmentation::UnicodeSegmentation;
 use crate::ast::Comment;
 use crate::quoted::{Args, Meta, MetaValue, Q};
 
@@ -746,9 +747,9 @@ pub fn force_keyword(doc: Doc, arg: &Q) -> Doc {
     }
 }
 
-/// `nest_by_length/2`.
+/// `nest_by_length/2`: nests by the grapheme count, as `String.length/1` measures it.
 pub fn nest_by_length(doc: Doc, text: &str) -> Doc {
-    nest(doc, Nesting::Level(text.chars().count()), NestMode::Always)
+    nest(doc, Nesting::Level(text.graphemes(true).count()), NestMode::Always)
 }
 
 /// `left_op_context/1`.

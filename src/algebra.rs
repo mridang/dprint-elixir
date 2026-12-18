@@ -8,11 +8,13 @@
 //! Differences from Elixir that follow from the host language:
 //! - `Width` is `Option<usize>`, where `None` stands for `:infinity`.
 //! - Binaries are `&str`/`String`; byte sizes use `len()`.
-//! - `string/1` measures code points (`chars().count()`), not graphemes.
+//! - `string/1` measures grapheme clusters, as `String.length/1` does.
 //! - `color_doc/3` takes already formatted ANSI escape strings instead of
 //!   `IO.ANSI` color atoms.
 //! - `container_doc` callbacks return a `Doc` only; they cannot return an updated
 //!   `Inspect.Opts`, so the remaining limit is threaded by the helper itself.
+
+use unicode_segmentation::UnicodeSegmentation;
 
 /// Maximum width. `None` is `:infinity`.
 pub type Width = Option<usize>;
@@ -90,9 +92,9 @@ pub fn empty() -> Doc {
     Doc::Nil
 }
 
-/// `string/1`: the length is the number of code points of the string.
+/// `string/1`: the length is the number of grapheme clusters, as `String.length/1` counts them.
 pub fn string(s: &str) -> Doc {
-    string_with_length(s, s.chars().count())
+    string_with_length(s, s.graphemes(true).count())
 }
 
 /// `string/2`: the given length is used when deciding if the document fits.
@@ -767,6 +769,7 @@ mod tests {
     #[test]
     fn string_doc() {
         assert_eq!(string("ólá"), Doc::Str("ólá".into(), 3));
+        assert_eq!(string("e\u{301}"), Doc::Str("e\u{301}".into(), 1));
         let doc = glue(string("olá"), " ", string("mundo"));
         assert_eq!(render(doc, Some(9)), "olá mundo");
     }
