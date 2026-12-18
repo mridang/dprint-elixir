@@ -343,13 +343,6 @@ pub fn binary_operand_to_algebra(
         }
     }
 
-    // (..) = right
-    if let Q::Node { form, args: Args::List(list), .. } = operand {
-        if is_atom(form, "..") && list.is_empty() {
-            return (string("(..)"), state);
-        }
-    }
-
     binary_operand_generic(operand, context, state, parent_op, parent_info, side, nesting)
 }
 
