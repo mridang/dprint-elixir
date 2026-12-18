@@ -425,9 +425,6 @@ impl Parser {
                 if matches!(form.as_ref(), Q::Atom(a) if a == "!" || a == "not") {
                     return Ok(Q::node("__block__", Meta::default(), exprs));
                 }
-                if matches!(form.as_ref(), Q::Atom(a) if a == "unquote_splicing") {
-                    return Ok(Q::node("__block__", with_closing(open, close), exprs));
-                }
             }
             return Ok(build_block(exprs, with_closing(open, close), true));
         }

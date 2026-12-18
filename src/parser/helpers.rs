@@ -154,6 +154,12 @@ pub fn build_sequence(exprs: Vec<Q>, meta: Meta) -> Q {
 /// `build_block/3`: one expression stands for itself, with `parens` metadata when parenthesised;
 /// several expressions make a `__block__`.
 pub fn build_block(mut exprs: Vec<Q>, block_meta: Meta, parens: bool) -> Q {
+    // A lone `unquote_splicing(x)` is wrapped in a block, whether or not it is parenthesised.
+    if let [Q::Node { form, args: Args::List(items), .. }] = exprs.as_slice() {
+        if matches!(form.as_ref(), Q::Atom(a) if a == "unquote_splicing") && items.len() == 1 {
+            return Q::node("__block__", block_meta, exprs);
+        }
+    }
     if exprs.len() == 1 {
         let q = exprs.pop().expect("one expression");
         return match q {
@@ -211,5 +217,20 @@ pub fn combine_class(left: Class, right: Class) -> Class {
         (_, Class::NoParens) | (_, Class::Unmatched) | (Class::Unmatched, _) => Class::Unmatched,
         (Class::NoParens, _) => Class::NoParens,
         (Class::Matched, Class::Matched) => Class::Matched,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{one, sexp};
+
+    #[test]
+    fn a_lone_unquote_splicing_is_wrapped_in_a_block() {
+        assert_eq!(sexp(&one("quote do\n  unquote_splicing(x)\nend")), "(quote [{(__block__ do) (__block__ (unquote_splicing x))}])");
+    }
+
+    #[test]
+    fn a_lone_unquote_splicing_in_parentheses_is_wrapped_in_a_block() {
+        assert_eq!(sexp(&one("(unquote_splicing(x))")), "(__block__ (unquote_splicing x))");
     }
 }

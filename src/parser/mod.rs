@@ -127,16 +127,14 @@ pub(crate) fn sexp(q: &Q) -> String {
         Q::Node { form, .. } => sexp(form),
         Q::Atom(a) => a.clone(),
         Q::Integer(t) => t.clone(),
+        Q::List(items) => format!("[{}]", items.iter().map(sexp).collect::<Vec<_>>().join(" ")),
+        Q::Tuple2(a, b) => format!("{{{} {}}}", sexp(a), sexp(b)),
         other => format!("{other:?}"),
     }
 }
 
-/// The single expression of a source text, without its file block.
+/// The quoted form of a source text holding one expression, which stands for itself.
 #[cfg(test)]
 pub(crate) fn one(src: &str) -> Q {
-    let (q, _) = parse(src).expect("the source parses");
-    match q {
-        Q::Node { form, args: crate::quoted::Args::List(mut items), .. } if matches!(*form, Q::Atom(ref a) if a == "__block__") && items.len() == 1 => items.remove(0),
-        other => other,
-    }
+    parse(src).expect("the source parses").0
 }

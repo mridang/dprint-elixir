@@ -28,31 +28,10 @@ fn enc_value(v: &MetaValue) -> String {
     }
 }
 
-/// The codepoints of a charlist's raw text, decoding the escapes Elixir decodes.
+/// The codepoints of a charlist's text. The canonical form is taken with `unescape: false`, so the
+/// text keeps its escapes as written, backslashes included.
 fn codepoints(raw: &str) -> Vec<u32> {
-    let mut out = Vec::new();
-    let mut chars = raw.chars().peekable();
-    while let Some(c) = chars.next() {
-        if c != '\\' {
-            out.push(c as u32);
-            continue;
-        }
-        match chars.next() {
-            Some('n') => out.push(10),
-            Some('t') => out.push(9),
-            Some('r') => out.push(13),
-            Some('s') => out.push(32),
-            Some('0') => out.push(0),
-            Some('a') => out.push(7),
-            Some('b') => out.push(8),
-            Some('f') => out.push(12),
-            Some('v') => out.push(11),
-            Some('e') => out.push(27),
-            Some(other) => out.push(other as u32),
-            None => out.push(92),
-        }
-    }
-    out
+    raw.chars().map(|c| c as u32).collect()
 }
 
 fn enc_arg(q: &Q) -> String {
