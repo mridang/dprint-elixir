@@ -3,7 +3,10 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
-const LINE_LENGTH: usize = 98;
+/// The line width the corpus is formatted at: `ORACLE_WIDTH`, 98 when unset.
+fn line_length() -> usize {
+    std::env::var("ORACLE_WIDTH").ok().and_then(|w| w.parse().ok()).unwrap_or(98)
+}
 
 #[test]
 fn elixir_formatter_matches_mix_format_corpus() {
@@ -13,6 +16,9 @@ fn elixir_formatter_matches_mix_format_corpus() {
     };
     let dir = Path::new(&dir);
     let input_dir = dir.join("input");
+    // The expected outputs for the width, in `ORACLE_EXPECTED`, `expected` when unset.
+    let expected_dir = dir.join(std::env::var("ORACLE_EXPECTED").unwrap_or_else(|_| "expected".into()));
+    let line_length = line_length();
 
     let manifest: BTreeMap<String, String> = fs::read_to_string(dir.join("manifest.json"))
         .ok()
@@ -46,8 +52,8 @@ fn elixir_formatter_matches_mix_format_corpus() {
                 continue;
             }
         };
-        let expected = fs::read_to_string(dir.join("expected").join(name)).ok();
-        let got = format(&src, LINE_LENGTH);
+        let expected = fs::read_to_string(expected_dir.join(name)).ok();
+        let got = format(&src, line_length);
         if expected.is_some() && got.as_deref() == Ok(expected.as_deref().unwrap()) {
             pass += 1;
         } else {

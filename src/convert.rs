@@ -420,6 +420,11 @@ fn build(ast: &Ast) -> Res<Q> {
     })
 }
 
+/// `unquote_splicing(x)` with one argument and no do-block.
+fn is_unquote_splicing(ast: &Ast) -> bool {
+    matches!(ast, Ast::Call { callee: Callee::Local(name), args, do_block: None, .. } if name == "unquote_splicing" && args.len() == 1)
+}
+
 /// A `(...)` block, or the top-level sequence of a file (which has no closing delimiter).
 fn block(m: &AstMeta, body: &Body) -> Res<Q> {
     match (m.closing, body) {
@@ -427,9 +432,7 @@ fn block(m: &AstMeta, body: &Body) -> Res<Q> {
         (Some(c), Body::Exprs(exprs)) => match exprs.as_slice() {
             [] => Ok(Q::node("__block__", meta(vec![parens_entry(c, m.pos), at(m.pos)]), Vec::new())),
             // `(unquote_splicing(x))` stays a block, as the parser builds it.
-            [one @ Ast::Call { callee: Callee::Local(name), args, do_block: None, .. }]
-                if name == "unquote_splicing" && args.len() == 1 =>
-            {
+            [one] if is_unquote_splicing(one) => {
                 Ok(Q::node("__block__", meta(vec![closing(Some(c)), at(m.pos)]), vec![expr(one)?]))
             }
             [one] => {
@@ -549,6 +552,10 @@ fn do_pairs(d: &DoBlock) -> Res<Vec<Q>> {
 fn section_body(body: &Body, pos: Pos) -> Res<Q> {
     match body {
         Body::Exprs(exprs) => match exprs.as_slice() {
+            // A sole `unquote_splicing(x)` body is a block, as the parser builds it.
+            [one] if is_unquote_splicing(one) => {
+                Ok(Q::node("__block__", meta(vec![at(pos)]), vec![expr(one)?]))
+            }
             [one] => expr(one),
             _ => Ok(Q::node("__block__", meta(vec![at(pos)]), exprs_q(exprs)?)),
         },
@@ -1128,6 +1135,18 @@ mod tests {
     fn unary_operand_of_in_is_rearranged_outside_the_in() {
         assert_eq!(crate::format::format_string("!!foo in bar\n", 98).unwrap(), "!((!foo) in bar)");
         assert_eq!(crate::format::format_string("(!foo) in bar\n", 98).unwrap(), "(!foo) in bar");
+    }
+
+    #[test]
+    fn sole_unquote_splicing_in_a_do_block_keeps_its_parens() {
+        assert_eq!(
+            crate::format::format_string("quote do\n  unquote_splicing(checks)\nend\n", 98).unwrap(),
+            "quote do\n  (unquote_splicing(checks))\nend"
+        );
+        assert_eq!(
+            crate::format::format_string("quote do\n  a\n  unquote_splicing(checks)\nend\n", 98).unwrap(),
+            "quote do\n  a\n  unquote_splicing(checks)\nend"
+        );
     }
 
     #[test]

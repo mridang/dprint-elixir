@@ -114,7 +114,8 @@ fn collect(n: Node, src: &str, edits: &mut Vec<Edit>) {
 
 /// Every `\\` pair in `src[start..end]`.
 fn backslash_pairs(src: &str, start: usize, end: usize, edits: &mut Vec<Edit>) {
-    let body = &src[start..end.max(start)];
+    // The bounds of an error span need not fall on character boundaries.
+    let Some(body) = src.get(start..end.max(start)) else { return };
     let mut i = 0;
     while let Some(found) = body[i..].find("\\\\") {
         edits.push((start + i + found, "\\\\", "aa"));
