@@ -1,4 +1,4 @@
-use dprint_plugin_elixir::format::format;
+use dprint_plugin_elixir::format::format_string;
 use serde_json::Value;
 
 #[test]
@@ -7,8 +7,9 @@ fn elixir_formatter_fixtures() {
     let mut pass = std::collections::BTreeMap::<String, (usize, usize)>::new();
     for c in &cases {
         let file = c["file"].as_str().unwrap().to_string();
-        let got = format(c["input"].as_str().unwrap(), c["width"].as_u64().unwrap() as usize);
-        let ok = got.as_deref() == Ok(c["expected"].as_str().unwrap());
+        let got = format_string(c["input"].as_str().unwrap(), c["width"].as_u64().unwrap() as usize);
+        // test_helper.exs `assert_format` compares against `String.trim(good)`.
+        let ok = got.as_deref() == Ok(c["expected"].as_str().unwrap().trim());
         let e = pass.entry(file).or_default();
         e.1 += 1;
         if ok { e.0 += 1; }
