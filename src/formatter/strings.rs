@@ -136,25 +136,6 @@ fn is_tokenizable_word(name: &str) -> bool {
         && single_script(body)
 }
 
-/// `Code.Identifier.escape/2` for the quote character `"`.
-fn escape_identifier(text: &str, quote: char) -> String {
-    let mut out = String::new();
-    for c in text.chars() {
-        match c {
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\t' => out.push_str("\\t"),
-            '\r' => out.push_str("\\r"),
-            c if c == quote => {
-                out.push('\\');
-                out.push(c);
-            }
-            c => out.push(c),
-        }
-    }
-    out
-}
-
 /// `Macro.inspect_atom(:key, atom)`: the atom as a keyword key, such as `foo:` or `"foo bar":`.
 /// The name is the source text of a quoted atom, so its escapes are already written.
 pub fn inspect_atom_key(name: &str) -> String {
@@ -164,12 +145,13 @@ pub fn inspect_atom_key(name: &str) -> String {
     }
 }
 
-/// `Macro.inspect_atom(:remote_call, atom)`: the name of a remote call.
+/// `Macro.inspect_atom(:remote_call, atom)`: the name of a remote call. A quoted name is its source
+/// text, so its escapes are already written, as for a quoted keyword key.
 pub fn inspect_remote_call(name: &str) -> String {
     match inner_classify(name) {
         Inner::Identifier | Inner::UnquotedOperator | Inner::QuotedOperator => name.to_string(),
         Inner::NotCallable | Inner::Alias => format!("\"{name}\""),
-        Inner::Other => format!("\"{}\"", escape_identifier(name, '"')),
+        Inner::Other => format!("\"{name}\""),
     }
 }
 
@@ -516,5 +498,6 @@ mod atom_tests {
         assert_eq!(inspect_remote_call("Baz"), "\"Baz\"");
         assert_eq!(inspect_remote_call("nonode@nohost"), "\"nonode@nohost\"");
         assert_eq!(inspect_remote_call("+"), "+");
+        assert_eq!(inspect_remote_call("b\\xE2\\x82"), "\"b\\xE2\\x82\"");
     }
 }
