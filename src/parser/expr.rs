@@ -109,7 +109,12 @@ impl Parser {
             self.bump();
             let op = self.with_eol(tok.clone());
             let operand_min = unary_operand_prec(&tok.tok);
-            let operand = self.expr(operand_min, cx)?;
+            let mut operand = self.expr(operand_min, cx)?;
+            // `unmatched_expr -> unary_op_eol unmatched_expr` has no terminal to give it a precedence,
+            // so the parser shifts every operator after an operand that holds a `do` block.
+            if operand.class == Class::Unmatched {
+                operand = self.continue_expr(operand, 0, cx)?;
+            }
             let ex = build_unary(op, operand);
             if matches!(tok.tok, Tok::Op(OpKind::AtOp, _)) {
                 // `bracket_at_expr`: one bracket argument of its own, applied to the attribute.
@@ -192,4 +197,19 @@ pub fn build_nullary(op: &Token) -> Ex {
         _ => String::new(),
     };
     Ex { q: Q::node(&name, loc(op.line, op.column), vec![]), class: Class::Matched }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{one, sexp};
+
+    #[test]
+    fn a_prefix_operator_before_a_do_block_takes_the_operators_after_it() {
+        assert_eq!(sexp(&one("!f do end || 1")), "(! (|| (f [{(__block__ do) (__block__)}]) (__block__ 1)))");
+    }
+
+    #[test]
+    fn a_prefix_operator_before_a_matched_operand_binds_tighter() {
+        assert_eq!(sexp(&one("!a || 1")), "(|| (! a) (__block__ 1))");
+    }
 }
