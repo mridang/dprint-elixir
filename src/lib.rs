@@ -9,6 +9,7 @@ use dprint_core::plugins::{
 use serde::Serialize;
 
 pub mod algebra;
+pub mod ast;
 pub mod format;
 
 #[derive(Clone, Serialize)]
