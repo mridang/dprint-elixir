@@ -7,6 +7,7 @@
 //! re-implemented here: the grammar already nests operands the way
 //! `elixir_parser.yrl` does, so the concrete tree is walked as it is.
 
+use crate::formatter::augmented_binary_op;
 use tree_sitter::{Node, Parser};
 
 /// A 1-based line and 1-based character column, as Elixir reports them.
@@ -262,6 +263,63 @@ pub fn parse(src: &str) -> Result<(Ast, Vec<Comment>), String> {
     let ast = conv.source(root)?;
     let comments = conv.comments(root);
     Ok((ast, comments))
+}
+
+/// A capture `&operand` the grammar may have bound tighter than the operators around it. `&1` written
+/// without a space is the argument capture, which binds to the integer.
+fn is_capture(ast: &Ast) -> bool {
+    match ast {
+        Ast::Unary { meta, op, operand } if op == "&" => match operand.as_ref() {
+            Ast::Integer { meta: int } => int.pos.line != meta.pos.line || int.pos.column != meta.pos.column + 1,
+            _ => true,
+        },
+        _ => false,
+    }
+}
+
+/// Moves `wrap` inside a capture: `&(operand)` becomes `&(wrap(operand))`.
+fn capture_over(capture: Ast, wrap: impl FnOnce(Ast) -> Ast) -> Ast {
+    let Ast::Unary { meta, op, operand } = capture else { unreachable!("checked by is_capture") };
+    Ast::Unary { meta, op, operand: Box::new(wrap(*operand)) }
+}
+
+/// Elixir's `&` is a unary operator at precedence 90, so its operand runs over every operator
+/// that binds tighter: `&(1 + 2).foo/1` is `&((1 + 2).foo / 1)`. The grammar binds the capture
+/// to the first operand instead, so each capture is lifted over the access, call and binary
+/// operators above it, bottom-up, until it is at the root of the chain.
+fn pull_up_capture(ast: Ast) -> Ast {
+    match ast {
+        Ast::Binary { meta, op, left, right } if augmented_binary_op(&op).is_some_and(|(_, p)| p > 90) => {
+            let left = pull_up_capture(*left);
+            if is_capture(&left) {
+                capture_over(left, |operand| Ast::Binary { meta, op, left: Box::new(operand), right })
+            } else {
+                Ast::Binary { meta, op, left: Box::new(left), right }
+            }
+        }
+        Ast::Access { meta, target, key } => {
+            let target = pull_up_capture(*target);
+            if is_capture(&target) {
+                capture_over(target, |operand| Ast::Access { meta, target: Box::new(operand), key })
+            } else {
+                Ast::Access { meta, target: Box::new(target), key }
+            }
+        }
+        Ast::Call { meta, callee: Callee::Remote { target, dot, name }, args, do_block } => {
+            let target = pull_up_capture(*target);
+            if is_capture(&target) {
+                capture_over(target, |operand| Ast::Call {
+                    meta,
+                    callee: Callee::Remote { target: Box::new(operand), dot, name },
+                    args,
+                    do_block,
+                })
+            } else {
+                Ast::Call { meta, callee: Callee::Remote { target: Box::new(target), dot, name }, args, do_block }
+            }
+        }
+        other => other,
+    }
 }
 
 fn children<'t>(n: Node<'t>) -> Vec<Node<'t>> {
@@ -775,7 +833,10 @@ impl<'a> Conv<'a> {
                 ))
             }
         };
-        Ok(ast)
+        Ok(match n.kind() {
+            "binary_operator" | "access_call" | "dot" | "call" => pull_up_capture(ast),
+            _ => ast,
+        })
     }
 
     fn child_pos(&self, n: Node, kind: &str) -> Option<Pos> {
@@ -1165,6 +1226,21 @@ mod tests {
             Ast::Binary { meta, .. } => meta,
             other => panic!("expected binary, got {other:?}"),
         }
+    }
+
+    // Captures
+
+    #[test]
+    fn capture_with_a_space_before_an_integer_takes_the_access() {
+        assert_eq!(crate::format::format_string("& 1[:foo]\n", 98).unwrap(), "& 1[:foo]");
+        assert_eq!(crate::format::format_string("&1[:foo]\n", 98).unwrap(), "&1[:foo]");
+    }
+
+    #[test]
+    fn capture_takes_the_binary_operators_and_dot_calls_above_it() {
+        assert_eq!(crate::format::format_string("&(1 + 2).foo/1\n", 98).unwrap(), "&(1 + 2).foo/1");
+        assert_eq!(crate::format::format_string("& a + b\n", 98).unwrap(), "&(a + b)");
+        assert_eq!(crate::format::format_string("&1 + 2\n", 98).unwrap(), "&1 + 2");
     }
 
     // Identifiers and calls

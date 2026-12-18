@@ -13,6 +13,7 @@ mod calls;
 mod comments;
 mod containers;
 mod operators;
+pub use operators::augmented_binary_op;
 mod strings;
 
 pub use blocks::*;
