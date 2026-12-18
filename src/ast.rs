@@ -48,7 +48,7 @@ pub struct Meta {
     pub no_parens: bool,
     /// `:delimiter` of strings, charlists, sigils and heredocs: `"`, `"""`, `'`, `'''`, `/`, ...
     pub delimiter: Option<String>,
-    /// `:token`: source text of integers, floats, chars and atoms, including the keyword colon.
+    /// `:token`: source text of integers, floats and chars. Atoms carry no token in Elixir.
     pub token: Option<String>,
     /// `:format`.
     pub format: Option<Format>,
@@ -56,6 +56,10 @@ pub struct Meta {
     pub newlines: u32,
     /// Heredoc indentation: the number of columns before the closing delimiter.
     pub indentation: Option<u32>,
+    /// Alias only: `:last` position, the start of the last segment (`Bar` in `Foo.Bar`).
+    pub last: Option<Pos>,
+    /// Position of the opening bracket of access `[`, map `{` (after `%`), or the `[`/`{` of a list.
+    pub open: Option<Pos>,
 }
 
 /// One part of a quoted literal: raw source text (escapes are not decoded, so the
@@ -131,6 +135,8 @@ pub struct Clause {
     pub meta: Meta,
     pub args: Vec<Ast>,
     pub guard: Option<Box<Ast>>,
+    /// Position of the `when` operator when there is a guard.
+    pub when_pos: Option<Pos>,
     pub body: Vec<Ast>,
 }
 
@@ -521,10 +527,15 @@ impl<'a> Conv<'a> {
         let meta = self.meta(n);
         let ast = match n.kind() {
             "identifier" | "operator_identifier" => Ast::Var { meta, name: self.text(n).to_string() },
-            "alias" => Ast::Alias {
-                meta,
-                segments: self.text(n).split('.').map(|s| s.trim().to_string()).collect(),
-            },
+            "alias" => {
+                let mut meta = meta;
+                let last_segment = self.text(n).rfind('.').map_or(0, |i| i + 1);
+                meta.last = Some(self.pos(n.start_byte() + last_segment));
+                Ast::Alias {
+                    meta,
+                    segments: self.text(n).split('.').map(|s| s.trim().to_string()).collect(),
+                }
+            }
             "integer" => Ast::Integer { meta: with_token(meta, self.text(n)) },
             "float" => Ast::Float { meta: with_token(meta, self.text(n)) },
             "char" => Ast::Char { meta: with_token(meta, self.text(n)) },
@@ -630,6 +641,7 @@ impl<'a> Conv<'a> {
             "access_call" => {
                 let mut meta = meta;
                 meta.closing = Some(self.closing(n, 1));
+                meta.open = self.child_pos(n, "[");
                 Ast::Access {
                     meta,
                     target: Box::new(self.expr(field(n, "target")?)?),
@@ -660,6 +672,10 @@ impl<'a> Conv<'a> {
         Ok(ast)
     }
 
+    fn child_pos(&self, n: Node, kind: &str) -> Option<Pos> {
+        children(n).into_iter().find(|c| c.kind() == kind).map(|c| self.pos(c.start_byte()))
+    }
+
     fn newlines_between(&self, from: usize, to: usize) -> u32 {
         self.src[from..to].matches('\n').count() as u32
     }
@@ -667,6 +683,7 @@ impl<'a> Conv<'a> {
     fn map(&self, n: Node, meta: Meta) -> Result<Ast, String> {
         let mut meta = meta;
         meta.closing = Some(self.closing(n, 1));
+        meta.open = self.child_pos(n, "{");
         let mut name = None;
         let mut items = Vec::new();
         for c in content(n) {
@@ -754,8 +771,10 @@ impl<'a> Conv<'a> {
         let mut meta = self.meta(arrow);
         let mut args = Vec::new();
         let mut guard = None;
+        let mut when_pos = None;
         if let Some(left) = n.child_by_field_name("left") {
             let (args_node, guard_node) = if left.kind() == "binary_operator" {
+                when_pos = Some(self.pos(field(left, "operator")?.start_byte()));
                 (field(left, "left")?, Some(field(left, "right")?))
             } else {
                 (left, None)
@@ -772,7 +791,7 @@ impl<'a> Conv<'a> {
             Some(b) => self.exprs(&content(b))?,
             None => Vec::new(),
         };
-        Ok(Clause { meta, args, guard, body })
+        Ok(Clause { meta, args, guard, when_pos, body })
     }
 }
 

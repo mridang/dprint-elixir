@@ -10,6 +10,7 @@ use serde::Serialize;
 
 pub mod algebra;
 pub mod ast;
+pub mod convert;
 pub mod format;
 pub mod quoted;
 
