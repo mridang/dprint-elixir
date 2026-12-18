@@ -135,13 +135,10 @@ impl Parser {
     /// The postfix forms: `.name`, `.Alias`, `.{...}`, `.(...)`, `.name(...)`, and `[...]` access.
     pub fn postfix(&mut self, mut ex: Ex, min: u32, cx: Cx) -> Res<Ex> {
         loop {
-            if self.at_punct("[") && min == 0 {
+            if self.at_punct("[") {
                 let base = ex.q;
                 ex = Ex { q: self.bracket_access(base)?, class: Class::Matched };
                 continue;
-            }
-            if self.at_punct("[") {
-                break;
             }
             if DOT_PREC < min {
                 break;
@@ -209,7 +206,12 @@ impl Parser {
             Tok::ParenIdentifier(name) => {
                 self.bump();
                 let callee = Callee::Dot { dot, id: loc(tok.line, tok.column), left: left.q, name: name.clone() };
-                self.paren_call(callee, cx)
+                let mut ex = self.paren_call(callee, cx)?;
+                if let (Some(delim), Q::Node { meta, .. }) = (tok.meta.delimiter.clone(), &mut ex.q) {
+                    let at = usize::from(meta.0.first().is_some_and(|(k, _)| k == "closing"));
+                    meta.0.insert(at, kv("delimiter", MetaValue::Str(delim)));
+                }
+                Ok(ex)
             }
             Tok::Identifier(name) | Tok::OpIdentifier(name) | Tok::DoIdentifier(name) => {
                 self.bump();
@@ -279,6 +281,15 @@ impl Parser {
                     Meta::default()
                 };
                 Ok(handle_literal(Q::Atom(name.clone()), &tok, extra))
+            }
+            Tok::AtomInterp(parts) => {
+                self.bump();
+                let binary = Q::node("<<>>", loc(tok.line, tok.column), self.string_parts(parts)?);
+                let callee = Q::node(".", loc(tok.line, tok.column), vec![Q::Atom("erlang".into()), Q::Atom("binary_to_atom".into())]);
+                let meta = Meta(vec![kv("delimiter", MetaValue::Str(tok.meta.delimiter.clone().unwrap_or_default()))]);
+                let mut meta = meta;
+                meta.0.extend(token_meta(&tok).0);
+                Ok(Q::Node { form: Box::new(callee), meta, args: Args::List(vec![binary, Q::Atom("utf8".into())]) })
             }
             Tok::AtomQuoted(name) => {
                 self.bump();
@@ -404,7 +415,7 @@ impl Parser {
             let exprs: Vec<Q> = items.into_iter().map(super::blocks::Item::into_q).collect();
             if let [Q::Node { form, .. }] = exprs.as_slice() {
                 if matches!(form.as_ref(), Q::Atom(a) if a == "!" || a == "not") {
-                    return Ok(Q::node("__block__", with_closing(open, close), exprs));
+                    return Ok(Q::node("__block__", Meta::default(), exprs));
                 }
             }
             return Ok(build_block(exprs, with_closing(open, close), true));

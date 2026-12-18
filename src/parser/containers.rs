@@ -154,20 +154,22 @@ impl Parser {
         }
         let first = self.expr(ABOVE_PIPE, Cx::CONTAINER)?;
         if let Some(pipe) = self.eat_pipe() {
-            let _ = pipe;
             let pairs = self.map_pairs_after_base()?;
             let close = self.expect_close("}")?;
-            let mut pipe_meta = super::token_meta(&self.toks[self.pos - 1]);
-            pipe_meta.0.retain(|_| true);
+            let pipe_meta = super::helpers::op_meta(pipe.line, pipe.column, pipe.meta.newlines.unwrap_or(0));
             let update = Q::node("|", pipe_meta, vec![first.q, Q::List(pairs)]);
             return Ok(map_node(&open, &close, vec![update]));
         }
         let mut pairs = Vec::new();
         let mut key = first;
         loop {
-            let assoc = self.expect_assoc()?;
-            let value = self.expr(0, Cx::CONTAINER)?;
-            pairs.push(Q::Tuple2(Box::new(with_assoc(key.q, &assoc)), Box::new(value.q)));
+            if self.at_assoc() {
+                let assoc = self.expect_assoc()?;
+                let value = self.expr(0, Cx::CONTAINER)?;
+                pairs.push(Q::Tuple2(Box::new(with_assoc(key.q, &assoc)), Box::new(value.q)));
+            } else {
+                pairs.push(key.q);
+            }
             if self.eat_punct(",").is_none() {
                 break;
             }
@@ -194,6 +196,11 @@ impl Parser {
             }
             _ => None,
         }
+    }
+
+    /// Whether the next token is a `=>`.
+    fn at_assoc(&self) -> bool {
+        matches!(self.peek_tok(), Some(Tok::Op(OpKind::AssocOp, _)))
     }
 
     /// Consumes a `=>` and returns it, with the eol it may carry.
