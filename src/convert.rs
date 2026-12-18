@@ -87,30 +87,6 @@ fn text_only(parts: &[StrPart]) -> Option<String> {
         .collect()
 }
 
-/// Codepoint of a `?c` character literal token.
-fn char_value(tok: &str) -> i64 {
-    let body = tok.strip_prefix('?').unwrap_or(tok);
-    let mut chars = body.chars();
-    match chars.next() {
-        Some('\\') => match chars.next() {
-            Some('n') => 10,
-            Some('t') => 9,
-            Some('r') => 13,
-            Some('s') => 32,
-            Some('0') => 0,
-            Some('a') => 7,
-            Some('b') => 8,
-            Some('f') => 12,
-            Some('v') => 11,
-            Some('e') => 27,
-            Some(c) => c as i64,
-            None => 92,
-        },
-        Some(c) => c as i64,
-        None => 0,
-    }
-}
-
 /// The formatter-facing quoted form of a whole file.
 pub fn to_quoted(ast: &Ast) -> Res<Q> {
     expr(ast)
@@ -205,8 +181,7 @@ fn build(ast: &Ast) -> Res<Q> {
             Q::literal(meta(vec![token(m), at(m.pos)]), Q::Float(m.token.clone().unwrap_or_default()))
         }
         Ast::Char { meta: m } => {
-            let value = char_value(m.token.as_deref().unwrap_or(""));
-            Q::literal(meta(vec![token(m), at(m.pos)]), Q::Integer(value.to_string()))
+            Q::literal(meta(vec![token(m), at(m.pos)]), Q::Integer(m.token.clone().unwrap_or_default()))
         }
 
         Ast::Atom { meta: m } => {
