@@ -1185,7 +1185,7 @@ mod tests {
     }
 
     #[test]
-    fn sigil_wraps_raw_binary_and_modifier_codepoints() {
+    fn sigil_wraps_raw_binary_and_modifiers_as_charlist() {
         assert_eq!(
             conv("~r/a/i"),
             node(
@@ -1193,7 +1193,7 @@ mod tests {
                 vec![("delimiter", s("/")), ("line", i(1)), ("column", i(1))],
                 vec![
                     node("<<>>", vec![("line", i(1)), ("column", i(1))], vec![Q::Binary("a".into())]),
-                    Q::List(vec![Q::Integer("105".into())]),
+                    Q::Charlist("i".into()),
                 ],
             )
         );
