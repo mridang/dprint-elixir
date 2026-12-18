@@ -3761,8 +3761,8 @@
  {
   "file": "operators_test.exs",
   "name": "is kept as is inside delimiters",
-  "input": "defmacro (..) do\n  :ok\nend\\\n",
-  "expected": "defmacro (..) do\n  :ok\nend\\\n",
+  "input": "defmacro (..) do\n  :ok\nend",
+  "expected": "defmacro (..) do\n  :ok\nend",
   "width": 98
  },
  {

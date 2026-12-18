@@ -2,7 +2,10 @@
 //! deterministic truncation of an input at character boundaries.
 
 use dprint_plugin_elixir::format;
+use std::collections::BTreeSet;
+use std::fs;
 use std::panic::{self, AssertUnwindSafe};
+use std::path::Path;
 use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
@@ -78,16 +81,60 @@ pub fn assert_no_panic_or_hang(inputs: &[&str], cuts: usize) {
     assert!(bad.is_empty(), "{} truncated inputs panic or hang:\n{}", bad.len(), bad.join("\n"));
 }
 
-/// Asserts `format(format(x)) == format(x)` for every input whose first format succeeds.
-pub fn assert_idempotent(inputs: &[&str]) {
+/// Indices of the inputs whose output, formatted again, differs from the first output.
+/// An input whose first format fails is not counted.
+pub fn non_idempotent_indices(inputs: &[&str]) -> Vec<usize> {
     let mut bad = Vec::new();
-    for input in inputs {
+    for (index, input) in inputs.iter().enumerate() {
         if let Outcome::Formatted(once) = guarded(input, 98) {
             match guarded(&once, 98) {
                 Outcome::Formatted(twice) if twice == once => {}
-                other => bad.push(format!("{input:?}\n  once: {once:?}\n  again: {other:?}")),
+                _ => bad.push(index),
             }
         }
     }
+    bad
+}
+
+/// Asserts `format(format(x)) == format(x)` for every input whose first format succeeds.
+pub fn assert_idempotent(inputs: &[&str]) {
+    let bad: Vec<String> = non_idempotent_indices(inputs)
+        .into_iter()
+        .map(|index| format!("{:?}", inputs[index]))
+        .collect();
     assert!(bad.is_empty(), "{} inputs are not idempotent:\n{}", bad.len(), bad.join("\n"));
+}
+
+/// The allow-list `tests/known_gaps.txt`. Each line reads `<check> <width> <key>`, where `check` is
+/// `format` or `idempotent`, and blank lines and lines starting with `#` are ignored.
+pub fn known_gaps() -> BTreeSet<String> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/known_gaps.txt");
+    let text = fs::read_to_string(&path).unwrap_or_default();
+    text.lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        .map(str::to_string)
+        .collect()
+}
+
+/// Asserts that the failures of one check at one width are exactly the allow-listed gaps for it:
+/// a failure that is not listed fails, and a listed gap that no longer fails fails too, so the
+/// allow-list shrinks as the gaps close. `failures` holds the keys of the failing inputs.
+pub fn enforce_known_gaps(check: &str, width: usize, failures: &BTreeSet<String>) {
+    let prefix = format!("{check} {width} ");
+    let gaps: BTreeSet<String> = known_gaps()
+        .iter()
+        .filter_map(|line| line.strip_prefix(&prefix).map(str::to_string))
+        .collect();
+    let unexpected: Vec<&String> = failures.difference(&gaps).collect();
+    let stale: Vec<&String> = gaps.difference(failures).collect();
+    assert!(
+        unexpected.is_empty() && stale.is_empty(),
+        "{check} at width {width}: {} unexpected failures, {} allow-listed gaps that now pass\n\
+         unexpected (not in tests/known_gaps.txt):\n{}\nstale (remove from tests/known_gaps.txt):\n{}",
+        unexpected.len(),
+        stale.len(),
+        unexpected.iter().map(|k| k.as_str()).collect::<Vec<_>>().join("\n"),
+        stale.iter().map(|k| k.as_str()).collect::<Vec<_>>().join("\n"),
+    );
 }
