@@ -311,6 +311,13 @@ fn is_assoc_left(n: Node, conv: &Conv) -> bool {
     n.child_by_field_name("left").is_some_and(|left| left.kind() == "binary_operator" && is_assoc(left, conv))
 }
 
+/// Identifiers and unquoted atoms are NFKC-normalised by the tokenizer, so the formatter prints
+/// the normalised name (`µs` becomes `μs`).
+fn normalize_identifier(text: &str) -> String {
+    use unicode_normalization::UnicodeNormalization;
+    if text.is_ascii() { text.to_string() } else { text.nfkc().collect() }
+}
+
 fn with_token(mut meta: Meta, text: &str) -> Meta {
     meta.token = Some(text.to_string());
     meta
@@ -587,7 +594,7 @@ impl<'a> Conv<'a> {
         let mut meta = self.meta(n);
         meta.format = Some(Format::Keyword);
         match n.kind() {
-            "keyword" => Ok(Ast::Atom { meta: with_token(meta, self.text(n).trim_end()) }),
+            "keyword" => Ok(Ast::Atom { meta: with_token(meta, &normalize_identifier(self.text(n).trim_end())) }),
             "quoted_keyword" => {
                 let (meta, parts) = self.quoted(n)?;
                 Ok(Ast::QuotedAtom { meta: Meta { format: Some(Format::Keyword), ..meta }, parts })
@@ -599,7 +606,7 @@ impl<'a> Conv<'a> {
     fn expr(&self, n: Node) -> Result<Ast, String> {
         let meta = self.meta(n);
         let ast = match n.kind() {
-            "identifier" | "operator_identifier" => Ast::Var { meta, name: self.text(n).to_string() },
+            "identifier" | "operator_identifier" => Ast::Var { meta, name: normalize_identifier(self.text(n)) },
             "alias" => {
                 let mut meta = meta;
                 let last_segment = self.text(n).rfind('.').map_or(0, |i| i + 1);
@@ -612,7 +619,7 @@ impl<'a> Conv<'a> {
             "integer" => Ast::Integer { meta: with_token(meta, self.text(n)) },
             "float" => Ast::Float { meta: with_token(meta, self.text(n)) },
             "char" => Ast::Char { meta: with_token(meta, self.text(n)) },
-            "atom" => Ast::Atom { meta: with_token(meta, self.text(n)) },
+            "atom" => Ast::Atom { meta: with_token(meta, &normalize_identifier(self.text(n))) },
             "boolean" => Ast::Bool { meta, value: self.text(n) == "true" },
             "nil" => Ast::Nil { meta },
             "string" => {
@@ -642,7 +649,7 @@ impl<'a> Conv<'a> {
                 Ast::Sigil { meta, name, parts, modifiers }
             }
             "keyword" => Ast::Atom {
-                meta: Meta { format: Some(Format::Keyword), ..with_token(meta, self.text(n).trim_end()) },
+                meta: Meta { format: Some(Format::Keyword), ..with_token(meta, &normalize_identifier(self.text(n).trim_end())) },
             },
             "list" => {
                 let mut meta = meta;
@@ -921,7 +928,7 @@ impl<'a> Conv<'a> {
 
     fn callee(&self, t: Node) -> Result<Callee, String> {
         match t.kind() {
-            "identifier" => Ok(Callee::Local(self.text(t).to_string())),
+            "identifier" => Ok(Callee::Local(normalize_identifier(self.text(t)))),
             "dot" if t.child_by_field_name("right").is_some_and(|r| r.kind() == "tuple") => {
                 Err("`x.{...}` as the callee of another call is not supported".to_string())
             }
@@ -1165,6 +1172,8 @@ mod tests {
     #[test]
     fn identifier_is_var() {
         assert_eq!(sx_of("foo"), "foo");
+        assert_eq!(sx_of("µs"), "μs");
+        assert_eq!(sx_of("ç"), "ç");
     }
 
     #[test]
