@@ -436,24 +436,26 @@ fn unparenthesised(ast: &Ast) -> &Ast {
 fn alias_chain(m: &AstMeta, callee: &Callee, args: &[Ast], do_block: Option<&DoBlock>) -> Res<Option<Q>> {
     let Callee::Remote { target, name, .. } = callee else { return Ok(None) };
     let Ast::Alias { segments, .. } = name.as_ref() else { return Ok(None) };
-    let [segment] = segments.as_slice() else { return Ok(None) };
     if !args.is_empty() || do_block.is_some() || m.closing.is_some() {
         return Ok(None);
     }
     if let Ast::Alias { segments: head, .. } = unparenthesised(target) {
-        let atoms = head.iter().chain([segment]).map(|s| Q::Atom(s.clone())).collect();
+        let atoms = head.iter().chain(segments).map(|s| Q::Atom(s.clone())).collect();
         return Ok(Some(Q::node("__aliases__", meta(vec![at(m.pos)]), atoms)));
     }
     if let Ast::Unary { meta: op_meta, op, operand } = target.as_ref() {
         if let (true, Ast::Alias { meta: alias_meta, segments: head }) = (op != "@", unparenthesised(operand)) {
             let joined = Ast::Alias {
                 meta: AstMeta { last: Some(name.meta().pos), ..alias_meta.clone() },
-                segments: head.iter().chain([segment]).cloned().collect(),
+                segments: head.iter().chain(segments).cloned().collect(),
             };
             return Ok(Some(Q::node(op, meta(vec![at(op_meta.pos)]), vec![expr(&joined)?])));
         }
     }
-    Ok(Some(Q::node("__aliases__", meta(vec![at(m.pos)]), vec![expr(target)?, Q::Atom(segment.clone())])))
+    let atoms = segments.iter().map(|s| Q::Atom(s.clone()));
+    let mut args = vec![expr(target)?];
+    args.extend(atoms);
+    Ok(Some(Q::node("__aliases__", meta(vec![at(m.pos)]), args)))
 }
 
 fn call(m: &AstMeta, callee: &Callee, args: &[Ast], do_block: Option<&DoBlock>) -> Res<Q> {
@@ -1101,6 +1103,14 @@ mod tests {
         assert_eq!(args[1], Q::Charlist("s".into()));
         let Q::Node { args: Args::List(args), .. } = conv("~w(a)") else { panic!("not a sigil") };
         assert_eq!(args[1], Q::List(Vec::new()));
+    }
+
+    #[test]
+    fn dotted_alias_after_an_expression_joins_every_segment() {
+        let Q::Node { form, args: Args::List(parts), .. } = conv("x.Foo.Bar") else { panic!("not an alias chain") };
+        assert_eq!(form.atom_name(), Some("__aliases__"));
+        assert_eq!(parts.len(), 3);
+        assert_eq!(parts[1..], [Q::Atom("Foo".into()), Q::Atom("Bar".into())]);
     }
 
     #[test]
