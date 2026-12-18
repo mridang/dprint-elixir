@@ -530,10 +530,6 @@ fn format_stack<'a>(
                     doc = &**x;
                 }
                 Doc::Group(x, GroupMode::Inherit) if m == Mode::Break => doc = &**x,
-                Doc::Group(x, GroupMode::Optimistic) if m == Mode::Break => {
-                    stack.push(Entry::GroupOver);
-                    doc = &**x;
-                }
                 Doc::Group(x, GroupMode::Optimistic) if m == Mode::Flat => {
                     let flat = w.is_none()
                         || fits(w, k, false, Some((i, Mode::Flat, &**x)), &stack[..]);
@@ -578,15 +574,16 @@ fn fits<'a>(
     let mut cur = first;
 
     loop {
+        // A document overflows only once a break is known to follow it: a large document
+        // without breaks has no option but fitting its current line (fits?/4 in 1.20.5).
+        if let Some(wv) = w {
+            if b && k > wv {
+                return false;
+            }
+        }
         let (i, m, doc) = match cur.take() {
             Some(current) => current,
             None => {
-                // Every point that ends a document checks the width first.
-                if let Some(wv) = w {
-                    if k > wv {
-                        return false;
-                    }
-                }
                 let entry = match extra.pop() {
                     Some(entry) => entry,
                     None => {
@@ -936,7 +933,7 @@ mod tests {
     }
 
     #[test]
-    fn optimistic_groups_break_when_parent_breaks() {
+    fn optimistic_groups_fit_their_own_content_when_parent_breaks() {
         let child = glue("a".into(), " ", "b".into());
         assert_eq!(
             render(group(glue("hello".into(), " ", group(child.clone()))), Some(5)),
@@ -944,7 +941,7 @@ mod tests {
         );
         assert_eq!(
             render(group(glue("hello".into(), " ", group_with(child, GroupMode::Optimistic))), Some(5)),
-            "hello\na\nb"
+            "hello\na b"
         );
     }
 

@@ -447,9 +447,9 @@ mod tests {
     use crate::format::format_string;
 
     #[test]
-    fn keyword_tail_of_no_parens_call_is_nested_under_the_cursor_of_the_head() {
+    fn keyword_tail_of_no_parens_call_stays_on_one_line_when_it_fits() {
         let got = format_string("def foo(bar)\n    when bar, do: :ok\n", 98).unwrap();
-        assert_eq!(got, "def foo(bar)\n    when bar,\n    do: :ok");
+        assert_eq!(got, "def foo(bar)\n    when bar, do: :ok");
     }
 
     #[test]
