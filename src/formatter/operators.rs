@@ -377,10 +377,10 @@ fn binary_operand_generic(
                 let doc = if leading_comments.is_empty() {
                     wrap_in_parens(doc)
                 } else {
-                    force_unfit(nest(
-                        line_between(line_between(string("("), doc), string(")")),
-                        Nesting::Level(2),
-                        NestMode::Always,
+                    // Only the operand is nested: the closing paren stays at the outer indentation.
+                    force_unfit(line_between(
+                        nest(line_between(string("("), doc), Nesting::Level(2), NestMode::Always),
+                        string(")"),
                     ))
                 };
                 return (doc, state);
@@ -581,5 +581,16 @@ fn block_integer(q: &Q) -> Option<&str> {
             _ => None,
         },
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::format::format_string;
+
+    #[test]
+    fn closing_paren_of_an_operand_with_a_leading_comment_keeps_the_outer_indent() {
+        let got = format_string("[\n  a\n] ++ b + c # comment\n", 98).unwrap();
+        assert_eq!(got, "[\n  a\n] ++\n  (\n    # comment\n    b + c\n  )");
     }
 }
