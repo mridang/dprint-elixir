@@ -252,20 +252,18 @@ impl Ast {
 pub fn parse(src: &str) -> Result<(Ast, Vec<Comment>), String> {
     let tree = parse_tree(src)?;
     let root = tree.root_node();
-    if !root.has_error() {
-        return build(src, Swaps::new(), root);
+    // The grammar rejects, or misreads, some constructs Elixir accepts: rewrite them to the shape it
+    // takes, and read the original text back from the rewritten offsets.
+    if let Some((rewritten, swaps)) = recover::recover(src, &tree) {
+        let rewritten_tree = parse_tree(&rewritten)?;
+        if !rewritten_tree.root_node().has_error() {
+            return build(&rewritten, swaps, rewritten_tree.root_node());
+        }
     }
-    let error = syntax_error(&Conv::new(src, Swaps::new()), root);
-    // The grammar rejects some constructs Elixir accepts: rewrite them to the shape it takes,
-    // and read the original text back from the rewritten offsets.
-    let Some((rewritten, swaps)) = recover::recover(src, &tree) else {
-        return Err(error);
-    };
-    let rewritten_tree = parse_tree(&rewritten)?;
-    if rewritten_tree.root_node().has_error() {
-        return Err(error);
+    if root.has_error() {
+        return Err(syntax_error(&Conv::new(src, Swaps::new()), root));
     }
-    build(&rewritten, swaps, rewritten_tree.root_node())
+    build(src, Swaps::new(), root)
 }
 
 fn parse_tree(src: &str) -> Result<Tree, String> {
@@ -300,6 +298,17 @@ fn is_capture(ast: &Ast) -> bool {
     }
 }
 
+/// A unary operator applied to a call without parens that has a `do` block, such as `!if a do b end`.
+fn is_unary_over_do_block(ast: &Ast) -> bool {
+    match ast {
+        Ast::Unary { op, operand, .. } if op != "&" => matches!(
+            operand.as_ref(),
+            Ast::Call { meta, do_block: Some(_), .. } if meta.no_parens
+        ),
+        _ => false,
+    }
+}
+
 /// Moves `wrap` inside a capture: `&(operand)` becomes `&(wrap(operand))`.
 fn capture_over(capture: Ast, wrap: impl FnOnce(Ast) -> Ast) -> Ast {
     let Ast::Unary { meta, op, operand } = capture else { unreachable!("checked by is_capture") };
@@ -312,6 +321,16 @@ fn capture_over(capture: Ast, wrap: impl FnOnce(Ast) -> Ast) -> Ast {
 /// operators above it, bottom-up, until it is at the root of the chain.
 fn pull_up_capture(ast: Ast) -> Ast {
     match ast {
+        // `!if a do b end || c` is `!(if a do b end || c)`: a unary operator over a call without
+        // parens and with a `do` block takes the operators that follow the block.
+        Ast::Binary { meta, op, left, right } if is_unary_over_do_block(&left) => {
+            let Ast::Unary { meta: unary_meta, op: unary_op, operand } = *left else { unreachable!("checked above") };
+            Ast::Unary {
+                meta: unary_meta,
+                op: unary_op,
+                operand: Box::new(Ast::Binary { meta, op, left: operand, right }),
+            }
+        }
         Ast::Binary { meta, op, left, right } if augmented_binary_op(&op).is_some_and(|(_, p)| p > 90) => {
             let left = pull_up_capture(*left);
             if is_capture(&left) {
@@ -695,9 +714,9 @@ impl<'a> Conv<'a> {
         let meta = self.meta(n);
         let ast = match n.kind() {
             "identifier" | "operator_identifier" => {
-                // `@` read as the bare name `a` by `recover`.
+                // The first bytes of a name rewritten by `recover` are read back: `a` is `@`, `__valid` is `invalid`.
                 let name = match self.swapped(n.start_byte()) {
-                    Some(original) => original.to_string(),
+                    Some(original) => format!("{original}{}", &self.text(n)[original.len()..]),
                     None => normalize_identifier(self.text(n)),
                 };
                 Ast::Var { meta, name }
@@ -1334,6 +1353,17 @@ mod tests {
     #[test]
     fn anonymous_call_takes_a_do_block() {
         assert_eq!(crate::format::format_string("callback.(a, b) do :ok end\n", 98).unwrap(), "callback.(a, b) do\n  :ok\nend");
+    }
+
+    #[test]
+    fn name_starting_with_in_is_not_the_in_operator() {
+        assert_eq!(crate::format::format_string("invalid_keys\n", 98).unwrap(), "invalid_keys");
+        assert_eq!(crate::format::format_string("foo do\n  a ->\n    b\n\n  invalid ->\n    invalid\nend\n", 98).unwrap(), "foo do\n  a ->\n    b\n\n  invalid ->\n    invalid\nend");
+    }
+
+    #[test]
+    fn unary_operator_over_a_do_block_call_takes_the_operators_after_it() {
+        assert_eq!(crate::format::format_string("!if a do\n  b\nend || c\n", 98).unwrap(), "!(if a do\n    b\n  end || c)");
     }
 
     #[test]

@@ -13,9 +13,10 @@
 //!   an anonymous call (a space would parse `(a, b)` as a block); the call becomes `f.(args)` again.
 //! - The brackets of `expr[key: value]` are read as parentheses, a keyword call, and the access is
 //!   built again.
+//! - `in` at the start of a name (`invalid`) is read as the operator `in` followed by `valid`; the
+//!   name is written `__valid` and read back as `invalid`.
 //!
-//! Recovery only runs when the source does not parse, and its result is used only if the rewritten
-//! source parses without errors.
+//! A rewritten source is used only if it parses without errors.
 
 use std::collections::BTreeMap;
 use tree_sitter::{Node, Tree};
@@ -51,7 +52,10 @@ fn collect(n: Node, src: &str, edits: &mut Vec<Edit>) {
     match n.kind() {
         // `f.(args)`: the anonymous call of an identifier.
         "dot" if n.child_by_field_name("right").is_none() => {
-            let left_is_name = n.child_by_field_name("left").is_some_and(|l| l.kind() == "identifier");
+            // A name ending in `?` or `!` cannot take the `_` that stands for the dot.
+            let left_is_name = n.child_by_field_name("left").is_some_and(|l| {
+                l.kind() == "identifier" && src.as_bytes().get(l.end_byte() - 1).is_some_and(|b| b.is_ascii_alphanumeric() || *b == b'_')
+            });
             if let (true, Some(op)) = (left_is_name, n.child_by_field_name("operator")) {
                 if src.as_bytes().get(op.end_byte()) == Some(&b'(') {
                     edits.push((op.start_byte(), ".", "_"));
@@ -67,6 +71,16 @@ fn collect(n: Node, src: &str, edits: &mut Vec<Edit>) {
             if let Some(at) = src[..n.start_byte()].trim_end_matches([' ', '\t']).len().checked_sub(1) {
                 if src.as_bytes()[at] == b'@' {
                     edits.push((at, "@", "a"));
+                }
+            }
+        }
+        // `in` read as the operator in the middle of a name, as in `invalid`: the keyword has no end
+        // boundary in the grammar, so the name is written `__valid` and read back as `invalid`.
+        "binary_operator" => {
+            if let Some(op) = n.child_by_field_name("operator") {
+                let after = src.as_bytes().get(op.end_byte());
+                if &src[op.byte_range()] == "in" && after.is_some_and(|b| b.is_ascii_alphanumeric() || *b == b'_') {
+                    edits.push((op.start_byte(), "in", "__"));
                 }
             }
         }
