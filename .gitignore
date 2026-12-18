@@ -3,3 +3,6 @@ target
 .rustup-home
 tmp
 .env
+.devbox
+devbox.json
+devbox.lock
