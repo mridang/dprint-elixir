@@ -375,6 +375,16 @@ fn build(ast: &Ast) -> Res<Q> {
             meta(vec![newlines(m.newlines), at(m.pos)]),
             vec![Q::node("in", meta(vec![at(m.pos)]), vec![expr(left)?, expr(right)?])],
         ),
+        // `!left in right` and `not left in right` are the parser's `!(in(left, right))`, the
+        // deprecated rearrangement in `build_op/3`.
+        Ast::Binary { meta: m, op, left, right } if op == "in" && matches!(left.as_ref(), Ast::Unary { op: u, .. } if u == "!" || u == "not") => {
+            let Ast::Unary { meta: um, op: uop, operand } = left.as_ref() else { unreachable!("guarded above") };
+            Q::node(
+                uop,
+                meta(vec![at(um.pos)]),
+                vec![Q::node("in", meta(vec![newlines(m.newlines), at(m.pos)]), vec![expr(operand)?, expr(right)?])],
+            )
+        }
         Ast::Binary { meta: m, op, left, right } => Q::node(
             op,
             meta(vec![newlines(m.newlines), at(m.pos)]),
@@ -1114,6 +1124,12 @@ mod tests {
         assert_eq!(unescape_delimiter("\\\"", None), "\\\"");
         assert_eq!(unescape_delimiter("bar \\\"\"\"\n", Some("\"\"\"")), "bar \"\"\"\n");
         assert_eq!(unescape_delimiter("\\\\\"\"\"", Some("\"\"\"")), "\\\\\"\"\"");
+    }
+
+    #[test]
+    fn unary_operand_of_in_is_rearranged_outside_the_in() {
+        assert_eq!(crate::format::format_string("!!foo in bar\n", 98).unwrap(), "!((!foo) in bar)");
+        assert_eq!(crate::format::format_string("(!foo) in bar\n", 98).unwrap(), "(!foo) in bar");
     }
 
     #[test]
