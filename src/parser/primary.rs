@@ -1,7 +1,7 @@
 //! Primary expressions and their postfix forms: identifiers and their calls, literals and strings,
 //! parentheses, access with `[]`, and `.` calls and aliases.
 
-use super::calls::{build_identifier, build_no_parens, build_parens, Callee, DoBlock, ParenArgs};
+use super::calls::{build_identifier, build_no_parens, build_parens, Callee, ParenArgs};
 use super::expr::{build_nullary, DOT_PREC};
 use super::helpers::{handle_literal, handle_number, build_block};
 use super::{kv, loc, newlines_pair, token_meta, with_closing, Class, Cx, Ex, Parser, Res};
@@ -101,24 +101,25 @@ impl Parser {
     /// `name(args)`, with a do block after it when the context allows one.
     pub fn paren_call(&mut self, callee: Callee, cx: Cx) -> Res<Ex> {
         let paren = self.call_args_parens()?;
-        let block = if cx.d && self.at_do() { Some(self.do_block()?) } else { None };
-        let class = if block.is_some() { Class::Unmatched } else { Class::Matched };
-        let q = self.nested_parens(callee, paren, block)?;
-        Ok(Ex { q, class })
+        self.nested_parens(callee, paren, cx)
     }
 
     /// `callee(args)(more)`: a second argument list calls the result of the first.
-    fn nested_parens(&mut self, callee: Callee, paren: ParenArgs, block: Option<DoBlock>) -> Res<Q> {
+    fn nested_parens(&mut self, callee: Callee, paren: ParenArgs, cx: Cx) -> Res<Ex> {
         if !self.at_punct("(") {
-            return Ok(build_parens(callee, paren, block));
+            let block = if cx.d && self.at_do() { Some(self.do_block()?) } else { None };
+            let class = if block.is_some() { Class::Unmatched } else { Class::Matched };
+            return Ok(Ex { q: build_parens(callee, paren, block), class });
         }
         let identifier = build_parens(callee, paren, None);
         let Q::Node { meta: id_meta, .. } = &identifier else {
-            return Ok(identifier);
+            return Ok(Ex { q: identifier, class: Class::Matched });
         };
         let location: Vec<(String, MetaValue)> =
             id_meta.0.iter().filter(|(k, _)| k == "line" || k == "column").cloned().collect();
         let second = self.call_args_parens()?;
+        let block = if cx.d && self.at_do() { Some(self.do_block()?) } else { None };
+        let class = if block.is_some() { Class::Unmatched } else { Class::Matched };
         let block_meta = block.as_ref().map(|b| b.meta.clone()).unwrap_or_default();
         let mut meta = block_meta;
         meta.0.extend(second.meta.0);
@@ -129,13 +130,13 @@ impl Parser {
                 args.push(Q::List(b.pairs));
             }
         }
-        Ok(Q::Node { form: Box::new(identifier), meta, args: Args::List(args) })
+        Ok(Ex { q: Q::Node { form: Box::new(identifier), meta, args: Args::List(args) }, class })
     }
 
     /// The postfix forms: `.name`, `.Alias`, `.{...}`, `.(...)`, `.name(...)`, and `[...]` access.
     pub fn postfix(&mut self, mut ex: Ex, min: u32, cx: Cx) -> Res<Ex> {
         loop {
-            if self.at_punct("[") {
+            if self.at_punct("[") && min <= DOT_PREC {
                 let base = ex.q;
                 ex = Ex { q: self.bracket_access(base)?, class: Class::Matched };
                 continue;
@@ -148,10 +149,7 @@ impl Parser {
                     let dot = self.bump().expect("dot call");
                     let callee = Callee::DotCall { dot, left: ex.q };
                     let paren = self.call_args_parens()?;
-                    let block = if cx.d && self.at_do() { Some(self.do_block()?) } else { None };
-                    let class = if block.is_some() { Class::Unmatched } else { Class::Matched };
-                    let q = self.nested_parens(callee, paren, block)?;
-                    ex = Ex { q, class };
+                    ex = self.nested_parens(callee, paren, cx)?;
                 }
                 Some(Tok::Punct(p)) if p == "." => {
                     let dot = self.bump().expect("dot");
@@ -191,9 +189,10 @@ impl Parser {
             }
             Tok::Punct(p) if p == "{" => {
                 self.bump();
-                let (items, close) = self.container_args_braced(&tok)?;
+                let open = self.with_eol(tok.clone());
+                let (items, close) = self.container_args_braced(&open)?;
                 let form = Q::node(".", token_meta(&dot), vec![left.q, Q::Atom("{}".into())]);
-                let mut meta = newlines_pair(&tok, &close);
+                let mut meta = newlines_pair(&open, &close);
                 meta.0.extend(token_meta(&dot).0);
                 Ok(Ex { q: Q::Node { form: Box::new(form), meta, args: Args::List(items) }, class: Class::Matched })
             }
@@ -416,6 +415,9 @@ impl Parser {
             if let [Q::Node { form, .. }] = exprs.as_slice() {
                 if matches!(form.as_ref(), Q::Atom(a) if a == "!" || a == "not") {
                     return Ok(Q::node("__block__", Meta::default(), exprs));
+                }
+                if matches!(form.as_ref(), Q::Atom(a) if a == "unquote_splicing") {
+                    return Ok(Q::node("__block__", with_closing(open, close), exprs));
                 }
             }
             return Ok(build_block(exprs, with_closing(open, close), true));

@@ -5,7 +5,7 @@
 //! `Meta` is a keyword list, so the formatter's `meta[:key]` and `Keyword.get/3`
 //! calls map onto `Meta::get`.
 
-use crate::ast::Comment;
+use crate::tokenizer::Comment;
 
 /// A metadata value. Keyword lists nested in metadata (such as `:closing`) are `Kw`.
 #[derive(Debug, Clone, PartialEq)]

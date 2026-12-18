@@ -2,8 +2,6 @@
 //! attach comments, `Code.Formatter.to_algebra/2`, render at the line width) plus the final newline.
 
 use crate::algebra;
-use crate::ast;
-use crate::convert;
 use crate::formatter::{self, default_locals_without_parens, Arity, State};
 use serde::Serialize;
 
@@ -60,9 +58,8 @@ pub fn parse_local(entry: &str) -> Option<(String, Arity)> {
 
 /// `Code.format_string!/2`: the formatted source without a trailing newline.
 pub fn format_string_with(src: &str, options: &Options) -> Result<String, String> {
-    let (ast, comments) = ast::parse(src)?;
-    let quoted = convert::to_quoted(&ast)?;
-    let quoted = convert::attach_comments(quoted, convert::to_comments(&comments));
+    let (quoted, comments) = crate::parser::parse(src)?;
+    let quoted = crate::comments::attach_comments(quoted, comments);
     let doc = formatter::to_algebra(&quoted, options.state());
     Ok(algebra::format(&doc, Some(options.line_width)))
 }

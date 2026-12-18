@@ -23,6 +23,4 @@ jobs:
         run: cargo test --all
 
       - name: Build wasm plugin
-        env:
-          CFLAGS_wasm32_unknown_unknown: -I${{ github.workspace }}/sysroot
         run: cargo build --release --target wasm32-unknown-unknown

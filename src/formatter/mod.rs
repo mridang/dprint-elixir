@@ -6,7 +6,7 @@
 
 use crate::algebra::*;
 use unicode_segmentation::UnicodeSegmentation;
-use crate::ast::Comment;
+use crate::tokenizer::Comment;
 use crate::quoted::{Args, Meta, MetaValue, Q};
 
 mod blocks;

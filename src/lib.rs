@@ -11,13 +11,11 @@ use dprint_core::plugins::{
 };
 
 pub mod algebra;
-pub mod ast;
-pub mod convert;
+pub mod comments;
 pub mod format;
 pub mod formatter;
 pub mod parser;
 pub mod quoted;
-pub mod recover;
 pub mod tokenizer;
 
 /// The plugin's resolved configuration: the `.formatter.exs` options `mix format` reads.

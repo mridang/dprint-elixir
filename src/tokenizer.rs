@@ -1651,7 +1651,7 @@ impl Lexer {
         let text = if ascii {
             original
         } else {
-            original.nfc().collect()
+            original.nfkc().collect()
         };
         Scan::Found {
             kind,
@@ -3024,9 +3024,11 @@ mod tests {
     }
 
     #[test]
-    fn unicode_identifiers_are_normalised_to_nfc() {
+    fn unicode_identifiers_are_normalised_to_nfkc() {
         let t = toks("cafe\u{301}");
         assert_eq!(t, vec![Tok::Identifier("caf\u{e9}".into())]);
+        let t = toks("\u{b5}s");
+        assert_eq!(t, vec![Tok::Identifier("\u{3bc}s".into())]);
     }
 
     #[test]
