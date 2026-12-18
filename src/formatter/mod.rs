@@ -249,6 +249,12 @@ fn quoted_to_algebra_without_comments(quoted: &Q, context: Ctx, state: State) ->
         }
         // keyword: :list and key => value
         Q::Tuple2(left, right) => pair_to_algebra(left, right, context, state),
+        // A bare atom, such as the module of a remote call built by a migration, is printed as
+        // `inspect/1` prints it: a module as its alias, any other atom with its colon.
+        Q::Atom(name) => match name.strip_prefix("Elixir.") {
+            Some(alias) => (string(alias), state),
+            None => (string(&format!(":{name}")), state),
+        },
         // Values that are not part of a quoted expression are printed as they are.
         other => (inspect_fallback(other), state),
     }
