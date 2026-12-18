@@ -19,7 +19,7 @@ const OPERATORS: &[&str] = &[
     "&", "...", "!", "^", "not", "+", "-", "~~~", "@", "<-", "\\\\", "when", "::", "|", "=", "||",
     "|||", "or", "&&", "&&&", "and", "==", "!=", "=~", "===", "!==", "<", "<=", ">=", ">", "|>",
     "<<<", ">>>", "<~", "~>", "<<~", "~>>", "<~>", "<|>", "in", "^^^", "++", "--", "..", "<>", "+++",
-    "---", "*", "/", "**", ".", "//",
+    "---", "*", "/", "**", ".",
 ];
 
 /// Elixir's `inner_classify/1` in `lib/elixir/lib/macro.ex`, which `Macro.classify_atom/1` and
@@ -50,9 +50,9 @@ fn inner_classify(name: &str) -> Inner {
     if is_elixir_alias(name) {
         return Inner::Alias;
     }
-    // A single alias (`Basics`) and an identifier with `@` (`nonode@nohost`) tokenize as
-    // something other than a plain identifier, so they are not callable.
-    if is_alias_piece(name) || is_identifier_with_at(name) || is_unicode_alias(name) {
+    // A name the tokenizer reads as one alias or identifier token (`Basics`, `Foo?`,
+    // `nonode@nohost`, `Ólá`) is not a plain identifier, so it is not callable.
+    if is_tokenizable_word(name) {
         return Inner::NotCallable;
     }
     Inner::Other
@@ -98,17 +98,12 @@ fn is_elixir_alias(name: &str) -> bool {
     }
 }
 
-/// `Ólá`: a non-ASCII uppercase start is tokenized as an alias, which is not callable.
-fn is_unicode_alias(name: &str) -> bool {
-    let mut chars = name.chars();
-    matches!(chars.next(), Some(c) if c.is_uppercase()) && chars.all(is_identifier_rest)
-}
-
-/// `nonode@nohost`: an identifier whose characters include `@`.
-fn is_identifier_with_at(name: &str) -> bool {
-    let mut chars = name.chars();
-    matches!(chars.next(), Some(c) if is_identifier_start(c))
-        && name.contains('@')
+/// A name the identifier tokenizer consumes whole: an identifier or alias, optionally ending in
+/// `?` or `!`, whose characters after the first may include `@`.
+fn is_tokenizable_word(name: &str) -> bool {
+    let body = name.strip_suffix(['?', '!']).unwrap_or(name);
+    let mut chars = body.chars();
+    matches!(chars.next(), Some(c) if c == '_' || c.is_alphabetic())
         && chars.all(|c| is_identifier_rest(c) || c == '@')
 }
 
@@ -474,7 +469,10 @@ mod atom_tests {
         assert_eq!(classify_atom("foo?"), AtomClass::Identifier);
         assert_eq!(classify_atom("+"), AtomClass::Unquoted);
         assert_eq!(classify_atom("Ólá"), AtomClass::Unquoted);
-        assert_eq!(classify_atom("Foo?"), AtomClass::Quoted);
+        assert_eq!(classify_atom("Foo?"), AtomClass::Unquoted);
+        assert_eq!(classify_atom("ól@!"), AtomClass::Unquoted);
+        assert_eq!(classify_atom("Foo.Bar"), AtomClass::Quoted);
+        assert_eq!(classify_atom("//"), AtomClass::Quoted);
     }
 
     #[test]
