@@ -441,6 +441,7 @@ pub fn local_to_algebra(fun: &str, meta: &Meta, args: &[Q], context: Ctx, state:
 pub fn concat_to_last_group(doc: Doc, suffix: &str) -> Doc {
     match doc {
         Doc::Group(inner, mode) => Doc::Group(Box::new(concat(*inner, string(suffix))), mode),
+        Doc::Cons(left, right) => Doc::Cons(left, Box::new(concat_to_last_group(*right, suffix))),
         other => concat(other, string(suffix)),
     }
 }
@@ -461,5 +462,11 @@ mod tests {
     fn keyword_tail_of_no_parens_call_is_nested_under_the_cursor_of_the_head() {
         let got = format_string("def foo(bar)\n    when bar, do: :ok\n", 98).unwrap();
         assert_eq!(got, "def foo(bar)\n    when bar,\n    do: :ok");
+    }
+
+    #[test]
+    fn comma_after_a_call_argument_stays_in_the_argument_group() {
+        let got = format_string("import foo(abc, cde), :next\n", 20).unwrap();
+        assert_eq!(got, "import foo(\n         abc,\n         cde\n       ),\n       :next");
     }
 }
