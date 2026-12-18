@@ -6,17 +6,21 @@ The plugin handles files with the `.ex` and `.exs` extensions. Files with the `.
 
 ## Installing
 
-Add the plugin to the `plugins` list of your `dprint.json`, and pin its checksum as dprint asks. The WebAssembly build of the plugin is published with each release, and its URL is the one to put in the list.
+Build the WebAssembly plugin from this repository with the toolchain in `devbox.json`:
+
+```sh
+devbox run -- cargo build --release --target wasm32-unknown-unknown
+```
+
+The plugin is written to `target/wasm32-unknown-unknown/release/dprint_plugin_elixir.wasm`. Host that file somewhere dprint can reach, or keep it beside the project, and add its location to the `plugins` list of `dprint.json`. dprint asks for a checksum of a remote plugin, which it prints the first time it is run with the file.
 
 ```json
 {
   "plugins": [
-    "https://plugins.dprint.dev/mridang/elixir-x.y.z.wasm"
+    "./plugins/dprint_plugin_elixir.wasm"
   ]
 }
 ```
-
-Replace the URL with the release you want. dprint downloads and caches the plugin on first use.
 
 ## Configuration
 
