@@ -298,17 +298,6 @@ fn is_capture(ast: &Ast) -> bool {
     }
 }
 
-/// A unary operator applied to a call without parens that has a `do` block, such as `!if a do b end`.
-fn is_unary_over_do_block(ast: &Ast) -> bool {
-    match ast {
-        Ast::Unary { op, operand, .. } if op != "&" => matches!(
-            operand.as_ref(),
-            Ast::Call { meta, do_block: Some(_), .. } if meta.no_parens
-        ),
-        _ => false,
-    }
-}
-
 /// Moves `wrap` inside a capture: `&(operand)` becomes `&(wrap(operand))`.
 fn capture_over(capture: Ast, wrap: impl FnOnce(Ast) -> Ast) -> Ast {
     let Ast::Unary { meta, op, operand } = capture else { unreachable!("checked by is_capture") };
@@ -321,16 +310,6 @@ fn capture_over(capture: Ast, wrap: impl FnOnce(Ast) -> Ast) -> Ast {
 /// operators above it, bottom-up, until it is at the root of the chain.
 fn pull_up_capture(ast: Ast) -> Ast {
     match ast {
-        // `!if a do b end || c` is `!(if a do b end || c)`: a unary operator over a call without
-        // parens and with a `do` block takes the operators that follow the block.
-        Ast::Binary { meta, op, left, right } if is_unary_over_do_block(&left) => {
-            let Ast::Unary { meta: unary_meta, op: unary_op, operand } = *left else { unreachable!("checked above") };
-            Ast::Unary {
-                meta: unary_meta,
-                op: unary_op,
-                operand: Box::new(Ast::Binary { meta, op, left: operand, right }),
-            }
-        }
         Ast::Binary { meta, op, left, right } if augmented_binary_op(&op).is_some_and(|(_, p)| p > 90) => {
             let left = pull_up_capture(*left);
             if is_capture(&left) {
@@ -1373,8 +1352,8 @@ mod tests {
     }
 
     #[test]
-    fn unary_operator_over_a_do_block_call_takes_the_operators_after_it() {
-        assert_eq!(crate::format::format_string("!if a do\n  b\nend || c\n", 98).unwrap(), "!(if a do\n    b\n  end || c)");
+    fn unary_operator_over_a_do_block_call_binds_before_the_operators_after_it() {
+        assert_eq!(crate::format::format_string("!if a do\n  b\nend || c\n", 98).unwrap(), "!if a do\n  b\nend || c");
     }
 
     #[test]
