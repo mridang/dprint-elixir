@@ -156,10 +156,10 @@ fn escape_identifier(text: &str, quote: char) -> String {
 }
 
 /// `Macro.inspect_atom(:key, atom)`: the atom as a keyword key, such as `foo:` or `"foo bar":`.
+/// The name is the source text of a quoted atom, so its escapes are already written.
 pub fn inspect_atom_key(name: &str) -> String {
     match classify_atom(name) {
-        AtomClass::Alias => format!("\"{name}\":"),
-        AtomClass::Quoted => format!("\"{}\":", escape_identifier(name, '"')),
+        AtomClass::Alias | AtomClass::Quoted => format!("\"{name}\":"),
         _ => format!("{name}:"),
     }
 }

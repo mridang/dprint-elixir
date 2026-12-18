@@ -1138,6 +1138,12 @@ mod tests {
     }
 
     #[test]
+    fn quoted_keyword_keys_keep_their_escapes() {
+        assert_eq!(crate::format::format_string("x = [\"a\\\\b\": 1]\n", 98).unwrap(), "x = [\"a\\\\b\": 1]");
+        assert_eq!(crate::format::format_string("x = [\"\\xFF\": 1]\n", 98).unwrap(), "x = [\"\\xFF\": 1]");
+    }
+
+    #[test]
     fn sole_unquote_splicing_in_a_do_block_keeps_its_parens() {
         assert_eq!(
             crate::format::format_string("quote do\n  unquote_splicing(checks)\nend\n", 98).unwrap(),
