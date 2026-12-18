@@ -123,7 +123,7 @@ fn maybe_empty_line() -> Doc {
 }
 
 /// `add_max_line_to_last_clause/2`: the last clause is given the line of the `end` that closes it.
-fn with_closing_line(clauses: &[Q], max_line: i64) -> Vec<Q> {
+fn add_max_line_to_last_clause(clauses: &[Q], max_line: i64) -> Vec<Q> {
     let mut clauses = clauses.to_vec();
     if let Some(Q::Node { meta, .. }) = clauses.last_mut() {
         let closing = Meta(vec![("line".to_string(), MetaValue::Int(max_line))]);
@@ -147,7 +147,7 @@ pub fn clauses_to_algebra(quoted: &Q, min_line: i64, max_line: i64, state: State
 
 /// `clauses_to_algebra/4` for a non-empty list of `->` clauses.
 fn clauses_list_to_algebra(clauses: &[Q], min_line: i64, max_line: i64, state: State) -> (Doc, State) {
-    let clauses = with_closing_line(clauses, max_line);
+    let clauses = add_max_line_to_last_clause(clauses, max_line);
     let (first, rest) = clauses.split_first().expect("clauses have at least one clause");
     let (clause_doc, state) = clause_to_algebra(first, min_line, state);
 
