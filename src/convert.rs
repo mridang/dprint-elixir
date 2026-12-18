@@ -294,11 +294,11 @@ fn build(ast: &Ast) -> Res<Q> {
         Ast::QuotedAtom { meta: m, parts } => {
             let outer = meta(vec![delimiter(m), keyword_format(m), at(m.pos)]);
             match text_only(parts) {
-                Some(name) => Q::literal(outer, Q::Atom(name)),
+                Some(name) => Q::literal(outer, Q::Atom(unescape_delimiter(&name, m.delimiter.as_deref()))),
                 None => Q::node_form(
                     Q::node(".", meta(vec![at(m.pos)]), vec![Q::Atom("erlang".into()), Q::Atom("binary_to_atom".into())]),
                     outer,
-                    vec![Q::node("<<>>", meta(vec![at(m.pos)]), string_parts(parts, false)?), Q::Atom("utf8".into())],
+                    vec![Q::node("<<>>", meta(vec![at(m.pos)]), string_parts(&unescape_parts(parts, m.delimiter.as_deref()), false)?), Q::Atom("utf8".into())],
                 ),
             }
         }
@@ -1114,6 +1114,12 @@ mod tests {
         assert_eq!(unescape_delimiter("\\\"", None), "\\\"");
         assert_eq!(unescape_delimiter("bar \\\"\"\"\n", Some("\"\"\"")), "bar \"\"\"\n");
         assert_eq!(unescape_delimiter("\\\\\"\"\"", Some("\"\"\"")), "\\\\\"\"\"");
+    }
+
+    #[test]
+    fn escaped_quote_in_a_quoted_atom_is_unescaped() {
+        let Q::Node { args: Args::List(args), .. } = conv(":\"a\\\"b\"") else { panic!("not a literal") };
+        assert_eq!(args, vec![Q::Atom("a\"b".into())]);
     }
 
     #[test]
