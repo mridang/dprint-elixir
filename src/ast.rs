@@ -972,7 +972,13 @@ impl<'a> Conv<'a> {
     /// the parser keeps, as in `foo\n|> bar` and `foo |>\n  bar`.
     fn operator_newlines(&self, left: Node, op: Node, right: Node) -> u32 {
         let before = self.newlines_between(left.end_byte(), op.start_byte());
-        let after = self.newlines_between(op.end_byte(), right.start_byte());
+        // The tokenizer drops a line break before `//` (the unary `+` `recover` reads it as), so the
+        // operand is written on the line of the operator.
+        let after = if self.swapped(right.start_byte()) == Some("//") {
+            0
+        } else {
+            self.newlines_between(op.end_byte(), right.start_byte())
+        };
         before.max(after)
     }
 
@@ -1734,6 +1740,11 @@ mod tests {
     #[test]
     fn string_with_interpolation() {
         assert_eq!(sx_of("\"a#{b}c\""), "\"a#{b}c\"");
+    }
+
+    #[test]
+    fn a_line_break_before_a_double_slash_operand_is_dropped() {
+        assert_eq!(crate::format::format_string("7>\n//?\\n\n", 98).unwrap(), "7 > (//?\\n)");
     }
 
     #[test]
