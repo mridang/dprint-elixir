@@ -911,8 +911,8 @@ impl<'a> Conv<'a> {
                 };
                 out.push(Ast::Pair { meta: Meta::default(), key: Box::new(key), value: Box::new(value) });
             }
-            "pair" => out.push(self.expr(n)?),
-            other => return Err(format!("unsupported `{other}` in map at {}", n.start_position().row + 1)),
+            // Any other expression is a bare entry, as in `%{hello, foo}`, which the parser accepts.
+            _ => out.push(self.expr(n)?),
         }
         Ok(())
     }
@@ -1342,6 +1342,12 @@ mod tests {
                 other => panic!("{src:?} is not a binary operator: {other:?}"),
             }
         }
+    }
+
+    #[test]
+    fn map_accepts_bare_entries() {
+        let Ast::Map { items, .. } = parse_ok("%{hello, foo}") else { panic!("not a map") };
+        assert_eq!(items.len(), 2);
     }
 
     #[test]
