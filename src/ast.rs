@@ -433,8 +433,9 @@ impl HeredocLines {
         let mut text = text;
         if self.opening {
             self.opening = false;
-            if let Some(rest) = text.strip_prefix('\n') {
-                text = rest;
+            // The rest of the line that opens the heredoc is blank, spaces and tabs included.
+            if let Some(end) = text.find('\n').filter(|end| text[..*end].trim_matches([' ', '\t']).is_empty()) {
+                text = &text[end + 1..];
             }
         }
         let mut out = String::with_capacity(text.len());
@@ -1733,6 +1734,11 @@ mod tests {
     #[test]
     fn string_with_interpolation() {
         assert_eq!(sx_of("\"a#{b}c\""), "\"a#{b}c\"");
+    }
+
+    #[test]
+    fn blanks_after_a_heredoc_opening_are_dropped() {
+        assert_eq!(crate::format::format_string("x = \"\"\" \t\nabc\n\"\"\"\n", 98).unwrap(), "x = \"\"\"\nabc\n\"\"\"");
     }
 
     #[test]
