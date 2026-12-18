@@ -17,6 +17,7 @@ pub mod format;
 pub mod formatter;
 pub mod quoted;
 pub mod recover;
+pub mod tokenizer;
 
 /// The plugin's resolved configuration: the `.formatter.exs` options `mix format` reads.
 pub type Configuration = format::Options;

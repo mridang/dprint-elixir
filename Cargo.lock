@@ -88,6 +88,7 @@ dependencies = [
  "serde_json",
  "tree-sitter-c2rust",
  "tree-sitter-elixir",
+ "unicode-ident",
  "unicode-normalization",
  "unicode-segmentation",
 ]
