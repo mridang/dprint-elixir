@@ -6,7 +6,6 @@
 
 use crate::algebra::*;
 use unicode_segmentation::UnicodeSegmentation;
-use crate::tokenizer::Comment;
 use crate::quoted::{Args, Meta, MetaValue, Q};
 
 mod blocks;
@@ -37,6 +36,8 @@ pub struct State {
     pub migrate_unless: bool,
     /// `inspect_opts.syntax_colors`: pairs of color key and ANSI sequence.
     pub syntax_colors: Vec<(String, String)>,
+    /// `comments`: the comments not yet emitted, in source order.
+    pub comments: Vec<FComment>,
 }
 
 impl Default for State {
@@ -51,6 +52,7 @@ impl Default for State {
             migrate_charlists_as_sigils: false,
             migrate_unless: false,
             syntax_colors: Vec::new(),
+            comments: Vec::new(),
         }
     }
 }
@@ -181,29 +183,8 @@ pub enum LastArgMode {
     None,
 }
 
-/// A comment after formatting: the text is a document and the line is kept for layout.
-#[derive(Debug, Clone)]
-pub struct FComment {
-    pub line: u32,
-    pub previous_eol_count: u32,
-    pub next_eol_count: u32,
-    pub text: Doc,
-}
-
-/// Where comments are formatted: `:leading` or `:trailing`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Position {
-    Leading,
-    Trailing,
-}
-
 /// The `{doc, next_line, newlines}` triple of `quoted_to_algebra_with_comments/5`.
 pub type Item = (Doc, Doc, u32);
-
-/// `to_algebra/2`: converts a quoted expression into an algebra document.
-pub fn to_algebra(quoted: &Q, state: State) -> Doc {
-    block_to_algebra(quoted, state).0
-}
 
 /// `local_without_parens?/3`.
 pub fn local_without_parens(fun: &str, arity: usize, locals: &[(String, Arity)]) -> bool {
@@ -249,15 +230,6 @@ fn inspect_fallback(quoted: &Q) -> Doc {
 
 /// `quoted_to_algebra/3`.
 pub fn quoted_to_algebra(quoted: &Q, context: Ctx, state: State) -> (Doc, State) {
-    if let Q::Node { form, meta, args } = quoted {
-        if let Some(comments) = meta.comments("leading_comments") {
-            let mut meta = meta.clone();
-            meta.delete("leading_comments");
-            let quoted = Q::Node { form: form.clone(), meta, args: args.clone() };
-            let (doc, state) = quoted_to_algebra_without_comments(&quoted, context, state);
-            return (prepend_comments(doc, format_comments(comments, Position::Leading)), state);
-        }
-    }
     quoted_to_algebra_without_comments(quoted, context, state)
 }
 
@@ -444,7 +416,7 @@ fn node_to_algebra(form: &Q, meta: &Meta, args: &Args, quoted: &Q, context: Ctx,
     // fn ... end
     if is_atom(form, "fn") && !list.is_empty() {
         let multi = eol(meta, &state);
-        return anon_fun_to_algebra(list, state, multi);
+        return anon_fun_to_algebra(list, line_of(meta), closing_line(meta), state, multi);
     }
 
     // {fun, meta, args} when is_atom(fun) and is_list(args)
@@ -466,7 +438,7 @@ fn block_literal_to_algebra(meta: &Meta, list: &[Q], quoted: &Q, context: Ctx, s
     // (left -> right)
     if let [Q::List(clauses)] = list {
         if matches!(clauses.first(), Some(Q::Node { form, .. }) if is_atom(form, "->")) {
-            return paren_fun_to_algebra(clauses, state);
+            return paren_fun_to_algebra(clauses, MAX_LINE, MIN_LINE, state);
         }
     }
 
@@ -520,7 +492,7 @@ fn block_literal_to_algebra(meta: &Meta, list: &[Q], quoted: &Q, context: Ctx, s
     }
 
     // {:__block__, _meta, args} when is_list(args)
-    let (block_doc, state) = block_to_algebra(quoted, state);
+    let (block_doc, state) = block_to_algebra(quoted, line_of(meta), closing_line(meta), state);
     (surround(string("("), block_doc, string(")")), state)
 }
 
@@ -569,15 +541,10 @@ fn pair_to_algebra(left_arg: &Q, right_arg: &Q, context: Ctx, state: State) -> (
         (left, string(" =>"), right, state)
     };
 
-    // Comments before the value can only be kept above it
-    // when the value starts on its own line
-    let (value_comments, _trailing, _right_arg) = pop_comments_raw(right_arg, true, false);
-
     let doc = concat(
         group(left),
         with_next_break_fits(next_break_fits(right_arg, &state), right, |right| {
-            let right = nest(glue2(op, right), Nesting::Level(2), NestMode::Break);
-            if value_comments.is_empty() { right } else { force_unfit(right) }
+            nest(glue2(op, right), Nesting::Level(2), NestMode::Break)
         }),
     );
     (doc, state)
@@ -665,10 +632,10 @@ pub fn with_next_break_fits(condition: bool, doc: Doc, fun: impl FnOnce(Doc) -> 
 pub fn next_break_fits(q: &Q, state: &State) -> bool {
     match q {
         // {:{}, meta, args}
-        Q::Node { form, meta, args: Args::List(list) } if is_atom(form, "{}") => eol_or_comments(meta, list, state),
+        Q::Node { form, meta, args: Args::List(_) } if is_atom(form, "{}") => eol_or_comments(meta, state),
         Q::Node { form, meta, args: Args::List(list) } if is_atom(form, "__block__") => match list.as_slice() {
             // {:__block__, meta, [{left, right}]}
-            [Q::Tuple2(left, right)] => eol_or_comments(meta, &[(**left).clone(), (**right).clone()], state),
+            [Q::Tuple2(_, _)] => eol_or_comments(meta, state),
             // {:__block__, meta, [string]} when is_binary(string)
             [Q::Binary(_)] => meta.str("delimiter") == Some("\"\"\""),
             // {:__block__, meta, [list]} when is_list(list)
@@ -677,7 +644,7 @@ pub fn next_break_fits(q: &Q, state: &State) -> bool {
         },
         // {:<<>>, meta, [_ | _] = entries}
         Q::Node { form, meta, args: Args::List(list) } if is_atom(form, "<<>>") && !list.is_empty() => {
-            meta.str("delimiter") == Some("\"\"\"") || (!interpolated(list) && eol_or_comments(meta, list, state))
+            meta.str("delimiter") == Some("\"\"\"") || (!interpolated(list) && eol_or_comments(meta, state))
         }
         // {{:., _, [List, :to_charlist]}, meta, [[_ | _]]}
         Q::Node { form, meta, args: Args::List(list) }
@@ -710,12 +677,6 @@ pub fn next_break_fits(q: &Q, state: &State) -> bool {
 /// `{:__block__, _, [atom]}` with an atom.
 fn is_literal_atom_key(q: &Q) -> bool {
     matches!(q, Q::Node { form, args: Args::List(list), .. } if is_atom(form, "__block__") && matches!(list.as_slice(), [Q::Atom(_)]))
-}
-
-/// `eol_or_comments?/3`.
-fn eol_or_comments(meta: &Meta, args: &[Q], state: &State) -> bool {
-    let closing_comments = meta.kw("closing").is_some_and(|closing| closing.comments("leading_comments").is_some());
-    eol(meta, state) || closing_comments || args.iter().any(has_comments)
 }
 
 /// `force_args?/1`: the arguments start on at least two distinct lines.

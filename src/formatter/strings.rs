@@ -251,7 +251,8 @@ pub fn interpolation_to_algebra_docs(entries: &[Q], escape: &str, state: State, 
 /// `interpolation_to_algebra/2`: the block of an interpolation, without line limits.
 fn interpolation_to_algebra_block(quoted: &Q, state: State) -> (Doc, State) {
     let skip_eol = state.skip_eol;
-    let (doc, state) = block_to_algebra(quoted, State { skip_eol: true, ..state });
+    // The comments of an interpolation are never taken: the range is empty.
+    let (doc, state) = block_to_algebra(quoted, MAX_LINE, MIN_LINE, State { skip_eol: true, ..state });
     (no_limit(surround(string("#{"), doc, string("}"))), State { skip_eol, ..state })
 }
 

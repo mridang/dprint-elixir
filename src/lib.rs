@@ -11,7 +11,6 @@ use dprint_core::plugins::{
 };
 
 pub mod algebra;
-pub mod comments;
 pub mod format;
 pub mod formatter;
 pub mod parser;

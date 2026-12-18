@@ -18,11 +18,10 @@ pub fn list_to_algebra(meta: &Meta, args: &[Q], state: State) -> (Doc, State) {
 /// `map_to_algebra/4` with a name, for `%name{...}` and `%{...}`.
 pub fn map_to_algebra(meta: &Meta, name_doc: Doc, args: &[Q], state: State) -> (Doc, State) {
     // %{name | key => value}
-    if let [Q::Node { form, meta: pipe_meta, args: Args::List(pipe_args) }] = args {
+    if let [Q::Node { form, args: Args::List(pipe_args), .. }] = args {
         if is_atom(form, "|") {
             if let [left, right] = pipe_args.as_slice() {
-                let trailing_comments = pipe_meta.comments("trailing_comments").cloned().unwrap_or_default();
-                let join = if eol(meta, &state) || !trailing_comments.is_empty() { Join::Line } else { Join::Break };
+                let join = if eol(meta, &state) { Join::Line } else { Join::Break };
                 let (left_doc, state) = quoted_to_algebra(left, Ctx::ParensArg, state);
                 let right_items: Vec<Q> = match right {
                     Q::List(items) => items.clone(),
@@ -37,7 +36,6 @@ pub fn map_to_algebra(meta: &Meta, name_doc: Doc, args: &[Q], state: State) -> (
                     state,
                     |arg, st| quoted_to_algebra(arg, Ctx::ParensArg, st),
                 );
-                let right_doc = append_comments(right_doc, trailing_comments);
                 let left_doc = wrap_in_parens_if_binary_operator(left_doc, left);
                 let args_doc = glue2(left_doc, concat(string("| "), nest(right_doc, Nesting::Level(2), NestMode::Always)));
                 return do_map_to_algebra(name_doc, args_doc, state);
@@ -269,9 +267,6 @@ fn wrap_in_parens_if_inspected_atom(doc: Doc) -> Doc {
 
 /// The `{:<<>>, meta, entries}` clause: a string interpolation or a bitstring.
 pub fn bitstring_interpolation_to_algebra(meta: &Meta, entries: &[Q], state: State) -> (Doc, State) {
-    if meta.kw("closing").is_some_and(|closing| closing.comments("leading_comments").is_some()) {
-        return bitstring_to_algebra(meta, entries, state);
-    }
     if entries.is_empty() {
         return (string("<<>>"), state);
     }

@@ -3,8 +3,9 @@
 
 use super::*;
 
-/// A do/end block: the keyword name, the leading comments of the keyword, and the body.
-pub type DoEndBlock = (String, Vec<Comment>, Q);
+/// A do/end block: the keyword name, the line of the keyword, the line where its body ends, and
+/// the body.
+pub type DoEndBlock = (String, i64, i64, Q);
 
 /// `call_args_to_algebra/6`. Returns the document and whether it may be wrapped in parens.
 pub fn call_args_to_algebra(
@@ -31,9 +32,7 @@ pub fn call_args_to_algebra(
             [] => (string(" do"), state),
             _ => {
                 let no_parens = !matches!(parens, Parens::Required | Parens::SkipIfOnlyDoEnd);
-                let mut meta = meta.clone();
-                meta.delete("trailing_comments");
-                call_args_to_algebra_no_blocks(&meta, rest, no_parens, list_to_keyword, string(" do"), state)
+                call_args_to_algebra_no_blocks(meta, rest, no_parens, list_to_keyword, string(" do"), state)
             }
         };
 
@@ -59,7 +58,7 @@ fn call_args_to_algebra_no_blocks(
     state: State,
 ) -> (Doc, State) {
     let (left, right) = args.split_at(args.len() - 1);
-    let (keyword, right) = last_arg_to_keyword(&right[0], list_to_keyword, skip_parens);
+    let (keyword, right) = last_arg_to_keyword(&right[0], list_to_keyword, skip_parens, &state.comments);
 
     let context = if left.is_empty() && !keyword {
         if skip_parens { Ctx::NoParensOneArg } else { Ctx::ParensOneArg }
@@ -85,7 +84,6 @@ fn call_args_to_algebra_no_blocks(
         let join = if force_args(left) || many_eol { Join::Line } else { Join::Break };
         let mut left_meta = meta.clone();
         left_meta.delete("closing");
-        left_meta.delete("trailing_comments");
         let (left_doc, _join, state) =
             args_to_algebra_with_comments(left, &left_meta, skip_parens, LastArgMode::ForceComma, join, state, fun);
 
@@ -154,8 +152,8 @@ enum Right<'a> {
     Single(&'a Q),
 }
 
-/// `last_arg_to_keyword/3`.
-fn last_arg_to_keyword<'a>(arg: &'a Q, list_to_keyword: bool, skip_parens: bool) -> (bool, Right<'a>) {
+/// `last_arg_to_keyword/4`.
+fn last_arg_to_keyword<'a>(arg: &'a Q, list_to_keyword: bool, skip_parens: bool, comments: &[FComment]) -> (bool, Right<'a>) {
     // A literal list is a keyword or (... -> ...)
     if let Q::List(items) = arg {
         if !items.is_empty() && keyword(items) {
@@ -164,14 +162,14 @@ fn last_arg_to_keyword<'a>(arg: &'a Q, list_to_keyword: bool, skip_parens: bool)
     }
 
     // This is a list of tuples, it can be converted to keywords.
-    if let Q::Node { form, args: Args::List(list), .. } = arg {
+    if let Q::Node { meta, form, args: Args::List(list) } = arg {
         if is_atom(form, "__block__") && list_to_keyword {
             if let [Q::List(items)] = list.as_slice() {
                 if !items.is_empty() {
                     if !keyword(items) {
                         return (false, Right::Single(arg));
                     }
-                    if skip_parens && leading_comments_pair(&items[0]) {
+                    if skip_parens && comment_before_first_key(meta, &items[0], comments) {
                         return (false, Right::Single(arg));
                     }
                     return (true, Right::Keyword(items.clone()));
@@ -184,14 +182,15 @@ fn last_arg_to_keyword<'a>(arg: &'a Q, list_to_keyword: bool, skip_parens: bool)
     (false, Right::Single(arg))
 }
 
-/// `leading_comments?/1` on the first item of a keyword: `{{_, meta, _}, _}` with leading comments.
-fn leading_comments_pair(item: &Q) -> bool {
-    match item {
-        Q::Tuple2(key, _) => match key.as_ref() {
-            Q::Node { meta, .. } => meta.get("leading_comments").is_some(),
-            _ => false,
-        },
-        _ => false,
+/// The first comment after the list's line is written before the first key of the keyword list.
+fn comment_before_first_key(meta: &Meta, first: &Q, comments: &[FComment]) -> bool {
+    let Q::Tuple2(key, _) = first else { unreachable!("keyword lists hold pairs") };
+    let Q::Node { meta: key_meta, .. } = key.as_ref() else { unreachable!("keyword keys are triples") };
+    let block_line = line_of(meta);
+    let first_line = line_of(key_meta);
+    match comments.iter().find(|comment| comment.line > block_line) {
+        Some(comment) => comment.line <= first_line,
+        None => false,
     }
 }
 
@@ -208,7 +207,7 @@ fn no_generators(args: &[Q]) -> bool {
     !args.iter().any(|arg| matches!(arg, Q::Node { form, args: Args::List(list), .. } if is_atom(form, "<-") && list.len() == 2))
 }
 
-/// `do_end_blocks/3`.
+/// `do_end_blocks/3`: the sections of a do/end block with the line where each one ends.
 fn do_end_blocks(meta: &Meta, last: &Q, state: &State) -> Option<Vec<DoEndBlock>> {
     let Q::List(blocks) = last else { return None };
     let first_is_do = matches!(blocks.first(), Some(Q::Tuple2(key, _)) if literal_key(key) == Some("do"));
@@ -217,24 +216,23 @@ fn do_end_blocks(meta: &Meta, last: &Q, state: &State) -> Option<Vec<DoEndBlock>
     }
     let rest = &blocks[1..];
     if meta.kw("do").is_some() || can_force_do_end_blocks(rest, state) {
-        Some(
-            blocks
-                .iter()
-                .map(|block| match block {
-                    Q::Tuple2(key, value) => {
-                        let (name, comments) = match key.as_ref() {
-                            Q::Node { meta, args: Args::List(list), .. } => (
-                                list.first().and_then(Q::atom_name).unwrap_or_default().to_string(),
-                                meta.comments("leading_comments").cloned().unwrap_or_default(),
-                            ),
-                            _ => unreachable!("do-end keys are literal atoms"),
-                        };
-                        (name, comments, (**value).clone())
-                    }
-                    _ => unreachable!("do-end blocks are key/value pairs"),
-                })
-                .collect(),
-        )
+        let sections: Vec<(String, i64, Q)> = blocks
+            .iter()
+            .map(|block| match block {
+                Q::Tuple2(key, value) => match key.as_ref() {
+                    Q::Node { meta, args: Args::List(list), .. } => (
+                        list.first().and_then(Q::atom_name).unwrap_or_default().to_string(),
+                        line_of(meta),
+                        (**value).clone(),
+                    ),
+                    _ => unreachable!("do-end keys are literal atoms"),
+                },
+                _ => unreachable!("do-end blocks are key/value pairs"),
+            })
+            .collect();
+        let end = end_line(meta);
+        let ends: Vec<i64> = sections.iter().skip(1).map(|(_, line, _)| *line).chain(std::iter::once(end)).collect();
+        Some(sections.into_iter().zip(ends).map(|((name, line, value), end_line)| (name, line, end_line, value)).collect())
     } else {
         None
     }
@@ -263,21 +261,19 @@ fn can_force_do_end_blocks(rest: &[Q], state: &State) -> bool {
 /// `do_end_blocks_to_algebra/2`.
 fn do_end_blocks_to_algebra(blocks: Vec<DoEndBlock>, state: State) -> (Doc, State) {
     let mut blocks = blocks.into_iter();
-    let (_, comments, value) = blocks.next().expect("a do-end block list starts with do");
-    let (mut acc, mut state) = do_end_block_to_algebra(empty(), comments, value, state);
-    for (key, comments, value) in blocks {
-        let (doc, next_state) = do_end_block_to_algebra(string(&key), comments, value, state);
+    let (_, line, end_line, value) = blocks.next().expect("a do-end block list starts with do");
+    let (mut acc, mut state) = do_end_block_to_algebra(empty(), line, end_line, &value, state);
+    for (key, line, end_line, value) in blocks {
+        let (doc, next_state) = do_end_block_to_algebra(string(&key), line, end_line, &value, state);
         state = next_state;
         acc = line_between(acc, doc);
     }
     (acc, state)
 }
 
-/// `do_end_block_to_algebra/4`. Comments on the keyword (such as `else # comment`) are moved
-/// to the beginning of the block body.
-fn do_end_block_to_algebra(key_doc: Doc, comments: Vec<Comment>, value: Q, state: State) -> (Doc, State) {
-    let (value_doc, state) = clauses_to_algebra(&value, state);
-    let value_doc = prepend_comments(value_doc, format_comments(&comments, Position::Leading));
+/// `do_end_block_to_algebra/5`.
+fn do_end_block_to_algebra(key_doc: Doc, line: i64, end_line: i64, value: &Q, state: State) -> (Doc, State) {
+    let (value_doc, state) = clauses_to_algebra(value, line, end_line, state);
     if value_doc == empty() {
         (key_doc, state)
     } else {
@@ -285,7 +281,7 @@ fn do_end_block_to_algebra(key_doc: Doc, comments: Vec<Comment>, value: Q, state
     }
 }
 
-/// `args_to_algebra_with_comments/7`.
+/// `args_to_algebra_with_comments/7`: the comments within the lines of the arguments are kept.
 #[allow(clippy::too_many_arguments)]
 pub fn args_to_algebra_with_comments(
     args: &[Q],
@@ -296,7 +292,9 @@ pub fn args_to_algebra_with_comments(
     state: State,
     mut fun: impl FnMut(&Q, State) -> (Doc, State),
 ) -> (Doc, Join, State) {
-    let mut state = state;
+    let min_line = line_of(meta);
+    let max_line = closing_line(meta);
+
     let mut arg_to_algebra = |arg: &Q, rest: &[Q], st: State| -> (Item, State) {
         let (doc, st) = fun(arg, st);
         let doc = if !rest.is_empty() {
@@ -313,26 +311,16 @@ pub fn args_to_algebra_with_comments(
 
     // If skipping parens, we cannot extract the comments of the first
     // argument as there is no place to move them to, so we handle it now.
-    let (args, mut acc): (&[Q], Vec<Item>) = match args.split_first() {
+    let (args, acc, state) = match args.split_first() {
         Some((head, tail)) if skip_parens => {
             let (triplet, next) = arg_to_algebra(head, tail, state);
-            state = next;
-            (tail, vec![triplet])
+            (tail, vec![triplet], next)
         }
-        _ => (args, Vec::new()),
+        _ => (args, Vec::new(), state),
     };
 
-    let closing_leading_comments = formatted_closing_leading_comments(meta);
-    acc = add_comments_to_acc(acc, closing_leading_comments.clone());
-
-    let (args_docs, comments, state) = quoted_to_algebra_with_comments(
-        args.to_vec(),
-        acc,
-        Vec::new(),
-        state,
-        |arg: &Q, rest: &[Q], st| arg_to_algebra(arg, rest, st),
-    );
-    let comments = comments || !closing_leading_comments.is_empty();
+    let (args_docs, comments, state) =
+        quoted_to_algebra_with_comments(args, acc, min_line, max_line, state, arg_to_algebra);
 
     if args_docs.is_empty() {
         (empty(), Join::Empty, state)

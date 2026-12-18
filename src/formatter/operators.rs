@@ -170,28 +170,40 @@ fn binary_op_right_new_line(
     let left_context = left_op_context(context);
     let right_context = right_op_context(context);
 
+    let min_line = match left_arg {
+        Q::Node { meta: left_meta, .. } => line_of(left_meta),
+        _ => line_of(meta),
+    };
     let mut operands = vec![Operand { kind: OperandKind::Root, context: left_context, arg: left_arg.clone() }];
-    unwrap_right(right_arg, op, right_context, &mut operands);
+    let max_line = unwrap_right(right_arg, op, meta, right_context, &mut operands);
 
-    let (doc, state) = operand_to_algebra_with_comments(operands, meta, state, |operand, state| {
-        if operand.kind == OperandKind::Root {
-            let (doc, state) =
-                binary_operand_to_algebra(&operand.arg, operand.context, state, op, op_info, OperandKind::Left, 2);
-            ((doc, empty(), 1), state)
-        } else {
-            let (doc, state) = binary_operand_to_algebra(
-                &operand.arg,
-                operand.context,
-                state,
-                op,
-                op_info,
-                operand.kind.clone(),
-                0,
-            );
-            let doc = force_keyword(nest_by_length(doc, &op_string), &operand.arg);
-            ((concat(string(&op_string), doc), empty(), 1), state)
-        }
-    });
+    let (doc, state) = operand_to_algebra_with_comments(
+        operands,
+        meta,
+        min_line,
+        max_line,
+        context,
+        state,
+        |operand, _rest, state| {
+            if operand.kind == OperandKind::Root {
+                let (doc, state) =
+                    binary_operand_to_algebra(&operand.arg, operand.context, state, op, op_info, OperandKind::Left, 2);
+                ((doc, empty(), 1), state)
+            } else {
+                let (doc, state) = binary_operand_to_algebra(
+                    &operand.arg,
+                    operand.context,
+                    state,
+                    op,
+                    op_info,
+                    operand.kind.clone(),
+                    0,
+                );
+                let doc = force_keyword(nest_by_length(doc, &op_string), &operand.arg);
+                ((concat(string(&op_string), doc), empty(), 1), state)
+            }
+        },
+    );
 
     if matches!(right_arg, Q::List(items) if keyword(items)) && matches!(context, Ctx::ParensArg | Ctx::NoParensArg) {
         (wrap_in_parens(doc), state)
@@ -206,30 +218,33 @@ fn binary_op_pipeline(op: &str, meta: &Meta, left_arg: &Q, right_arg: &Q, contex
     let left_context = left_op_context(context);
     let right_context = right_op_context(context);
 
-    let mut pipes = unwrap_pipes(left_arg, left_context);
+    let (mut pipes, min_line) = unwrap_pipes(left_arg, meta, left_context);
     pipes.push(Operand { kind: OperandKind::Op(op.to_string()), context: right_context, arg: right_arg.clone() });
+    let max_line = line_of(meta);
 
-    operand_to_algebra_with_comments(pipes, meta, state, |operand, state| match &operand.kind {
-        OperandKind::Root => {
-            let (doc, state) =
-                binary_operand_to_algebra(&operand.arg, operand.context, state, op, op_info, OperandKind::Left, 2);
-            ((doc, empty(), 1), state)
+    operand_to_algebra_with_comments(pipes, meta, min_line, max_line, context, state, |operand, _rest, state| {
+        match &operand.kind {
+            OperandKind::Root => {
+                let (doc, state) =
+                    binary_operand_to_algebra(&operand.arg, operand.context, state, op, op_info, OperandKind::Left, 2);
+                ((doc, empty(), 1), state)
+            }
+            OperandKind::Op(kind) => {
+                let op_string = format!("{kind} ");
+                let kind_info = augmented_binary_op(kind).expect("pipeline operators are in the table");
+                let (doc, state) = binary_operand_to_algebra(
+                    &operand.arg,
+                    operand.context,
+                    state,
+                    kind,
+                    kind_info,
+                    OperandKind::Right,
+                    0,
+                );
+                ((concat(string(&op_string), doc), empty(), 1), state)
+            }
+            _ => unreachable!("pipeline operands are roots or pipeline operators"),
         }
-        OperandKind::Op(kind) => {
-            let op_string = format!("{kind} ");
-            let kind_info = augmented_binary_op(kind).expect("pipeline operators are in the table");
-            let (doc, state) = binary_operand_to_algebra(
-                &operand.arg,
-                operand.context,
-                state,
-                kind,
-                kind_info,
-                OperandKind::Right,
-                0,
-            );
-            ((concat(string(&op_string), doc), empty(), 1), state)
-        }
-        _ => unreachable!("pipeline operands are roots or pipeline operators"),
     })
 }
 
@@ -257,7 +272,7 @@ fn binary_op_default(
     } else if NO_NEWLINE_BINARY_OPERATORS.contains(&op) {
         (format!(" {op_string} "), group(right))
     } else {
-        let eol_break = eol(meta, &state) || operand_leading_comments(right_arg);
+        let eol_break = eol(meta, &state);
         let break_fits = NEXT_BREAK_FITS_OPERATORS.contains(&op) && next_break_fits(right_arg, &state) && !eol_break;
         (
             format!(" {op_string}"),
@@ -269,8 +284,7 @@ fn binary_op_default(
     };
 
     let op_doc = colored(string(&op_string), "operator", &state);
-    let doc = concat(concat(group(left), op_doc), group(right));
-    (append_comments(doc, meta.comments("trailing_comments").cloned().unwrap_or_default()), state)
+    (concat(concat(group(left), op_doc), group(right)), state)
 }
 
 /// `binary_operand_to_algebra/7`: formats one operand of a binary operator.
@@ -354,16 +368,13 @@ fn binary_operand_generic(
 
     if let Q::Node { form, args: Args::List(list), .. } = operand {
         if let (Q::Atom(op_name), [_, _], Some(((), (_, prec)))) = (form.as_ref(), list.as_slice(), augmented_binary_op_of(form)) {
-            let (leading_comments, _trailing, popped) = pop_comments_raw(operand, true, false);
-            let leading_comments = format_comments(&leading_comments, Position::Leading);
-            let Q::Node { meta, args: Args::List(parts), .. } = popped else { unreachable!("operands are triples") };
+            let Q::Node { meta, args: Args::List(parts), .. } = operand else { unreachable!("operands are triples") };
             let [left, right] = parts.as_slice() else { unreachable!("binary operands have two arguments") };
             let op_string = op_name.clone();
             let op = op_name.as_str();
 
             if side_matches(parent_assoc, &side) && op == parent_op && !REQUIRED_PARENS_EVEN_WHEN_PARENT.contains(&op) {
-                let (doc, state) = binary_op_to_algebra_nesting(op, &op_string, &meta, left, right, context, state, nesting);
-                return (prepend_comments(doc, leading_comments), state);
+                return binary_op_to_algebra_nesting(op, &op_string, meta, left, right, context, state, nesting);
             }
 
             let required = (REQUIRED_PARENS_ON_BINARY_OPERANDS.contains(&parent_op) && !NO_SPACE_BINARY_OPERATORS.contains(&op))
@@ -372,22 +383,11 @@ fn binary_operand_generic(
                 || (parent_prec == prec && !side_matches(parent_assoc, &side));
 
             if required {
-                let (doc, state) = binary_op_to_algebra_nesting(op, &op_string, &meta, left, right, context, state, 2);
-                let doc = prepend_comments(doc, leading_comments.clone());
-                let doc = if leading_comments.is_empty() {
-                    wrap_in_parens(doc)
-                } else {
-                    // Only the operand is nested: the closing paren stays at the outer indentation.
-                    force_unfit(line_between(
-                        nest(line_between(string("("), doc), Nesting::Level(2), NestMode::Always),
-                        string(")"),
-                    ))
-                };
-                return (doc, state);
+                let (doc, state) = binary_op_to_algebra_nesting(op, &op_string, meta, left, right, context, state, 2);
+                return (wrap_in_parens(doc), state);
             }
 
-            let (doc, state) = binary_op_to_algebra_nesting(op, &op_string, &meta, left, right, context, state, 2);
-            return (prepend_comments(doc, leading_comments), state);
+            return binary_op_to_algebra_nesting(op, &op_string, meta, left, right, context, state, 2);
         }
     }
 
@@ -422,59 +422,101 @@ fn side_matches(parent_assoc: Assoc, side: &OperandKind) -> bool {
     }
 }
 
-/// `unwrap_pipes/3`: the operands of a chain of pipeline operators, leftmost first.
-pub fn unwrap_pipes(left: &Q, context: Ctx) -> Vec<Operand> {
-    if let Some((op, l, r)) = pipeline_node(left) {
+/// `unwrap_pipes/4`: the operands of a chain of pipeline operators, leftmost first, and the
+/// line where the chain starts.
+pub fn unwrap_pipes(left: &Q, meta: &Meta, context: Ctx) -> (Vec<Operand>, i64) {
+    if let Some((op, node_meta, l, r)) = pipeline_node(left) {
         let left_context = left_op_context(context);
         let right_context = right_op_context(context);
-        let mut operands = unwrap_pipes(l, left_context);
+        let (mut operands, min_line) = unwrap_pipes(l, node_meta, left_context);
         operands.push(Operand { kind: OperandKind::Op(op.to_string()), context: right_context, arg: r.clone() });
-        return operands;
+        return (operands, min_line);
     }
-    vec![Operand { kind: OperandKind::Root, context, arg: left.clone() }]
+    let min_line = match left {
+        Q::Node { meta: left_meta, .. } => line_of(left_meta),
+        _ => line_of(meta),
+    };
+    (vec![Operand { kind: OperandKind::Root, context, arg: left.clone() }], min_line)
 }
 
-fn pipeline_node(q: &Q) -> Option<(&str, &Q, &Q)> {
+fn pipeline_node(q: &Q) -> Option<(&str, &Meta, &Q, &Q)> {
     match q {
-        Q::Node { form, args: Args::List(list), .. } => match (form.as_ref(), list.as_slice()) {
-            (Q::Atom(op), [l, r]) if PIPELINE_OPERATORS.contains(&op.as_str()) => Some((op.as_str(), l, r)),
+        Q::Node { form, meta, args: Args::List(list) } => match (form.as_ref(), list.as_slice()) {
+            (Q::Atom(op), [l, r]) if PIPELINE_OPERATORS.contains(&op.as_str()) => Some((op.as_str(), meta, l, r)),
             _ => None,
         },
         _ => None,
     }
 }
 
-/// `unwrap_right/4`: the operands of a right-nested chain of the same operator.
-pub fn unwrap_right(right: &Q, op: &str, context: Ctx, acc: &mut Vec<Operand>) {
-    if let Some((left, r)) = same_op_children(right, op) {
+/// `unwrap_right/5`: the operands of a right-nested chain of the same operator, and the line
+/// where the chain ends.
+pub fn unwrap_right(right: &Q, op: &str, meta: &Meta, context: Ctx, acc: &mut Vec<Operand>) -> i64 {
+    if let Some((node_meta, left, r)) = same_op_children(right, op) {
         let left_context = left_op_context(context);
         let right_context = right_op_context(context);
         acc.push(Operand { kind: OperandKind::Left, context: left_context, arg: left.clone() });
-        unwrap_right(r, op, right_context, acc);
-    } else {
-        acc.push(Operand { kind: OperandKind::Right, context, arg: right.clone() });
+        return unwrap_right(r, op, node_meta, right_context, acc);
     }
+    acc.push(Operand { kind: OperandKind::Right, context, arg: right.clone() });
+    line_of(meta)
 }
 
-fn same_op_children<'a>(q: &'a Q, op: &str) -> Option<(&'a Q, &'a Q)> {
+fn same_op_children<'a>(q: &'a Q, op: &str) -> Option<(&'a Meta, &'a Q, &'a Q)> {
     match q {
-        Q::Node { form, args: Args::List(list), .. } if is_atom(form, op) && list.len() == 2 => {
-            Some((&list[0], &list[1]))
+        Q::Node { form, meta, args: Args::List(list) } if is_atom(form, op) && list.len() == 2 => {
+            Some((meta, &list[0], &list[1]))
         }
         _ => None,
     }
 }
 
-/// `operand_to_algebra_with_comments/4`.
+/// `operand_to_algebra_with_comments/7`.
+#[allow(clippy::too_many_arguments)]
 pub fn operand_to_algebra_with_comments(
     operands: Vec<Operand>,
     meta: &Meta,
+    min_line: i64,
+    max_line: i64,
+    context: Ctx,
     state: State,
-    mut fun: impl FnMut(&Operand, State) -> (Item, State),
+    mut fun: impl FnMut(&Operand, &[Operand], State) -> (Item, State),
 ) -> (Doc, State) {
-    let trailing = formatted_trailing_comments(meta);
-    let (docs, comments, state) =
-        quoted_to_algebra_with_comments(operands, Vec::new(), trailing, state, |operand, _rest, state| fun(operand, state));
+    // If we are in a no_parens_one_arg expression, we actually cannot
+    // extract comments from the first operand, because it would rewrite:
+    //
+    //     @spec function(x) ::
+    //             # Comment
+    //             any
+    //           when x: any
+    //
+    // to:
+    //
+    //     @spec # Comment
+    //           function(x) ::
+    //             any
+    //           when x: any
+    //
+    // Instead we get:
+    //
+    //     @spec function(x) ::
+    //             any
+    //           # Comment
+    //           when x: any
+    //
+    // Which may look counter-intuitive but it actually makes sense,
+    // as the closest possible location for the comment is the when
+    // operator.
+    let (operands, acc, state) = if context == Ctx::NoParensOneArg {
+        let (first, rest) = operands.split_first().expect("operands start with the first operand");
+        let (doc_triplet, state) = fun(first, &[], state);
+        (rest.to_vec(), vec![doc_triplet], state)
+    } else {
+        (operands, Vec::new(), state)
+    };
+
+    let (docs, comments, state) = quoted_to_algebra_with_comments(operands.as_slice(), acc, min_line, max_line, state, &mut fun);
+
     if comments || eol(meta, &state) {
         (force_unfit(fold_line(docs)), state)
     } else {
@@ -589,8 +631,8 @@ mod tests {
     use crate::format::format_string;
 
     #[test]
-    fn closing_paren_of_an_operand_with_a_leading_comment_keeps_the_outer_indent() {
+    fn comment_at_the_end_of_an_operator_chain_is_written_before_the_chain() {
         let got = format_string("[\n  a\n] ++ b + c # comment\n", 98).unwrap();
-        assert_eq!(got, "[\n  a\n] ++\n  (\n    # comment\n    b + c\n  )");
+        assert_eq!(got, "# comment\n[\n  a\n] ++ (b + c)");
     }
 }

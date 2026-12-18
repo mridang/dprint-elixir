@@ -1,48 +1,95 @@
-//! Comment handling: `format_comment(s)`, `pop_comments`, `add_comments_to_acc`,
-//! `merge_algebra_with_comments`, `quoted_to_algebra_with_comments` and the helpers that
-//! attach comments to documents (formatter.ex, "Quoted helpers for comments" and below).
+//! Comments as Elixir 1.20.5's `Code.Formatter` handles them (formatter.ex, "Quoted helpers for
+//! comments"): the comments are kept in the state, and each block or argument list emits the
+//! comments that fall in its line range. Nothing is attached to the quoted expression.
 
 use super::*;
+use crate::tokenizer::Comment;
 
-/// Operands and quoted expressions that comments can be popped from.
-pub trait Commented: Clone {
-    /// `pop_comments/1`: the formatted leading and trailing comments, and the value without them.
-    fn pop_formatted(&self) -> (Vec<FComment>, Vec<FComment>, Self);
+/// `@min_line`.
+pub const MIN_LINE: i64 = 0;
+/// `@max_line`.
+pub const MAX_LINE: i64 = 9_999_999;
+
+/// A comment in the formatter state: `line` and the eol counts are kept for layout, and `text`
+/// is the document of the comment (several adjacent comments are gathered into one document).
+#[derive(Debug, Clone)]
+pub struct FComment {
+    pub line: i64,
+    pub previous_eol_count: u32,
+    pub next_eol_count: u32,
+    pub text: Doc,
 }
 
-impl Commented for Q {
-    fn pop_formatted(&self) -> (Vec<FComment>, Vec<FComment>, Q) {
-        let (leading, trailing, quoted) = pop_comments_raw(self, true, true);
-        (format_comments(&leading, Position::Leading), format_comments(&trailing, Position::Trailing), quoted)
+/// `line(meta)`: the line of a node, or `@max_line` when it has none.
+pub fn line_of(meta: &Meta) -> i64 {
+    meta.int("line").unwrap_or(MAX_LINE)
+}
+
+/// `closing_line(meta)`: the line of the closing token, or `@min_line`.
+pub fn closing_line(meta: &Meta) -> i64 {
+    meta.kw("closing").and_then(|closing| closing.int("line")).unwrap_or(MIN_LINE)
+}
+
+/// `end_line(meta)`: the line of the `end` keyword of a do block, or `@min_line`.
+pub fn end_line(meta: &Meta) -> i64 {
+    meta.kw("end").and_then(|end| end.int("line")).unwrap_or(MIN_LINE)
+}
+
+/// `traverse_line/2`: the lowest and highest line in a quoted expression, starting from `acc`.
+pub trait Lines {
+    fn traverse_line(&self, acc: (i64, i64)) -> (i64, i64);
+}
+
+fn traverse_all<T: Lines>(items: &[T], acc: (i64, i64)) -> (i64, i64) {
+    items.iter().fold(acc, |acc, item| item.traverse_line(acc))
+}
+
+impl Lines for Q {
+    fn traverse_line(&self, acc: (i64, i64)) -> (i64, i64) {
+        match self {
+            Q::Node { form, meta, args } => {
+                let acc = match meta.int("line") {
+                    Some(line) => (acc.0.min(line), acc.1.max(line)),
+                    None => acc,
+                };
+                let acc = form.traverse_line(acc);
+                match args {
+                    Args::List(list) => traverse_all(list, acc),
+                    Args::Context(_) => acc,
+                }
+            }
+            Q::Tuple2(left, right) => right.traverse_line(left.traverse_line(acc)),
+            Q::List(items) => traverse_all(items, acc),
+            _ => acc,
+        }
     }
 }
 
-impl Commented for Operand {
-    fn pop_formatted(&self) -> (Vec<FComment>, Vec<FComment>, Operand) {
-        let (leading, trailing, arg) = self.arg.pop_formatted();
-        (leading, trailing, Operand { kind: self.kind.clone(), context: self.context, arg })
+impl Lines for Operand {
+    /// An operand is `{{kind, context}, arg}`: only the argument carries lines.
+    fn traverse_line(&self, acc: (i64, i64)) -> (i64, i64) {
+        self.arg.traverse_line(acc)
     }
 }
 
-/// `format_comment/1`: comments are zero-width so they never break the surrounding groups.
-fn format_comment_one(comment: &Comment) -> FComment {
-    FComment {
-        line: comment.line,
-        previous_eol_count: comment.previous_eol_count,
-        next_eol_count: comment.next_eol_count,
-        text: string_with_length(&format_comment_text(&comment.text), 0),
-    }
+/// `to_algebra/2`: formats the comments and sets them in the state, then formats the block.
+pub fn to_algebra(quoted: &Q, comments: &[Comment], state: State) -> Doc {
+    let state = State { comments: format_comments(comments), ..state };
+    block_to_algebra(quoted, MIN_LINE, MAX_LINE, state).0
 }
 
-/// `format_comment/3`.
-fn format_comment(comment: &Comment, position: Position, rest: &[Comment]) -> FComment {
-    let mut comment = comment.clone();
-    // An end-of-line comment moved before its expression keeps its
-    // previous_eol_count of 0, so add_previous_to_acc keeps the newlines before the expression
-    if comment.previous_eol_count == 0 && position == Position::Leading && rest.is_empty() {
-        comment.next_eol_count = 1;
-    }
-    format_comment_one(&comment)
+/// `format_comment/1` then `gather_comments/1`.
+fn format_comments(comments: &[Comment]) -> Vec<FComment> {
+    let formatted = comments
+        .iter()
+        .map(|comment| FComment {
+            line: i64::from(comment.line),
+            previous_eol_count: comment.previous_eol_count,
+            next_eol_count: comment.next_eol_count,
+            text: Doc::Text(format_comment_text(&comment.text)),
+        })
+        .collect();
+    gather_comments(formatted)
 }
 
 /// `format_comment_text/1`.
@@ -59,226 +106,170 @@ fn format_comment_text(text: &str) -> String {
     if let Some(rest) = text.strip_prefix("# ") {
         return format!("# {rest}");
     }
-    if let Some(rest) = text.strip_prefix('#') {
-        return format!("# {rest}");
+    match text.strip_prefix('#') {
+        Some(rest) => format!("# {rest}"),
+        None => text.to_string(),
     }
-    text.to_string()
 }
 
-/// `format_comments/2`.
-pub fn format_comments(comments: &[Comment], position: Position) -> Vec<FComment> {
+/// `gather_comments/1`: comments on adjacent lines become one document, joined by line breaks.
+/// A comment with no newline before it is given two.
+fn gather_comments(comments: Vec<FComment>) -> Vec<FComment> {
     let mut out = Vec::with_capacity(comments.len());
     let mut index = 0;
     while index < comments.len() {
-        let comment = &comments[index];
-        let rest = &comments[index + 1..];
-        // If there is a no new line before, we can't gather all followup comments.
-        if comment.previous_eol_count == 0 && position == Position::Trailing {
-            let mut formatted = format_comment(comment, position, rest);
-            formatted.previous_eol_count = 2;
-            out.push(formatted);
-            index += 1;
+        let head = comments[index].clone();
+        index += 1;
+        if head.previous_eol_count == 0 {
+            out.push(FComment { previous_eol_count: 2, ..head });
             continue;
         }
-        let formatted = format_comment(comment, position, rest);
-        let (next_eol_count, consumed, text) =
-            format_followup_comments(formatted.line + 1, formatted.next_eol_count, rest, formatted.text.clone(), position);
-        out.push(FComment { next_eol_count, text, ..formatted });
-        index += 1 + consumed;
+        let mut line = head.line + 1;
+        let mut next_eol_count = head.next_eol_count;
+        let mut doc = head.text.clone();
+        while index < comments.len() && comments[index].line == line && comments[index].previous_eol_count != 0 {
+            next_eol_count = comments[index].next_eol_count;
+            doc = line_between(doc, comments[index].text.clone());
+            line += 1;
+            index += 1;
+        }
+        out.push(FComment { next_eol_count, text: doc, ..head });
     }
     out
 }
 
-/// `format_followup_comments/5`: returns the next_eol_count, how many comments were consumed,
-/// and the document with the followup comments appended.
-fn format_followup_comments(
-    mut line: u32,
-    next_eol_count: u32,
-    comments: &[Comment],
-    mut doc: Doc,
-    position: Position,
-) -> (u32, usize, Doc) {
-    let mut next_eol_count = next_eol_count;
-    let mut consumed = 0;
-    while let Some(comment) = comments.get(consumed) {
-        if comment.line != line || !(comment.previous_eol_count != 0 || position == Position::Leading) {
-            break;
+/// `quoted_to_algebra_with_comments/6`. Returns the documents of the arguments, whether a comment
+/// was emitted, and the state with the comments of this range removed.
+pub fn quoted_to_algebra_with_comments<T: Lines>(
+    args: &[T],
+    acc: Vec<Item>,
+    min_line: i64,
+    max_line: i64,
+    mut state: State,
+    mut fun: impl FnMut(&T, &[T], State) -> (Item, State),
+) -> (Vec<Doc>, bool, State) {
+    // Comments before the range belong to the caller: they are put back after this range.
+    let split = state.comments.iter().take_while(|comment| comment.line <= min_line).count();
+    let rest = state.comments.split_off(split);
+    let pre_comments = std::mem::replace(&mut state.comments, rest);
+
+    let (items, comments, mut state) = if state.comments.is_empty() {
+        each_quoted_to_algebra_without_comments(args, acc, state, &mut fun)
+    } else {
+        each_quoted_to_algebra_with_comments(args, acc, max_line, state, false, &mut fun)
+    };
+
+    let docs = merge_algebra_with_comments(&items);
+    state.comments = pre_comments.into_iter().chain(state.comments).collect();
+    (docs, comments, state)
+}
+
+/// `each_quoted_to_algebra_without_comments/4`. The accumulator holds the documents in order.
+fn each_quoted_to_algebra_without_comments<T>(
+    args: &[T],
+    mut acc: Vec<Item>,
+    mut state: State,
+    fun: &mut impl FnMut(&T, &[T], State) -> (Item, State),
+) -> (Vec<Item>, bool, State) {
+    for (index, arg) in args.iter().enumerate() {
+        let (doc_triplet, next) = fun(arg, &args[index + 1..], state);
+        state = next;
+        acc.push(doc_triplet);
+    }
+    (acc, false, state)
+}
+
+/// `each_quoted_to_algebra_with_comments/6`.
+fn each_quoted_to_algebra_with_comments<T: Lines>(
+    args: &[T],
+    mut acc: Vec<Item>,
+    max_line: i64,
+    mut state: State,
+    mut comments_flag: bool,
+    fun: &mut impl FnMut(&T, &[T], State) -> (Item, State),
+) -> (Vec<Item>, bool, State) {
+    for (index, arg) in args.iter().enumerate() {
+        let rest = &args[index + 1..];
+        let (doc_start, doc_end) = arg.traverse_line((MAX_LINE, MIN_LINE));
+        if (doc_start, doc_end) == (MAX_LINE, MIN_LINE) {
+            let (doc_triplet, next) = fun(arg, rest, state);
+            state = next;
+            acc.push(doc_triplet);
+            continue;
         }
-        let formatted = format_comment(comment, position, &comments[consumed + 1..]);
-        next_eol_count = formatted.next_eol_count;
-        doc = line_between(doc, formatted.text);
-        line += 1;
-        consumed += 1;
+
+        extract_comments_before(doc_start, &mut acc, &mut state.comments, &mut comments_flag);
+        let (doc_triplet, next) = fun(arg, rest, state);
+        state = next;
+        extract_comments_trailing(doc_start, doc_end, &mut acc, &mut state.comments, &mut comments_flag);
+        acc.push(adjust_trailing_newlines(doc_triplet, doc_end, &state.comments));
     }
-    (next_eol_count, consumed, doc)
+    extract_comments_before(max_line, &mut acc, &mut state.comments, &mut comments_flag);
+    (acc, comments_flag, state)
 }
 
-/// `add_previous_to_acc/2`: the accumulator is a list with the most recent item first.
-fn add_previous_to_acc(mut acc: Vec<Item>, previous: u32) -> Vec<Item> {
-    if let Some(head) = acc.first_mut() {
-        head.2 = if previous == 0 { head.2.max(1) } else { previous };
+/// `extract_comments_before/4`: emits the comments that start before `max`.
+fn extract_comments_before(max: i64, acc: &mut Vec<Item>, comments: &mut Vec<FComment>, comments_flag: &mut bool) {
+    let count = comments.iter().take_while(|comment| comment.line < max).count();
+    if count > 0 {
+        *comments_flag = true;
     }
-    acc
+    for comment in comments.drain(..count) {
+        add_previous_to_acc(acc, comment.previous_eol_count);
+        acc.push((comment.text, empty(), comment.next_eol_count));
+    }
 }
 
-/// `add_comments_to_acc/2`.
-pub fn add_comments_to_acc(mut acc: Vec<Item>, comments: Vec<FComment>) -> Vec<Item> {
-    for comment in comments {
-        acc = add_previous_to_acc(acc, comment.previous_eol_count);
-        acc.insert(0, (comment.text, empty(), comment.next_eol_count));
+/// `add_previous_to_acc/2`: the last document gets at least `previous` newlines before a comment.
+fn add_previous_to_acc(acc: &mut [Item], previous: u32) {
+    if let Some(head) = acc.last_mut() {
+        if head.2 < previous {
+            head.2 = previous;
+        }
     }
-    acc
 }
 
-/// `merge_algebra_with_comments/2`: the line rules of the formatter. Items are in order.
-pub fn merge_algebra_with_comments(items: Vec<Item>, left: Doc) -> Vec<Doc> {
+/// `extract_comments_trailing/5`: emits the comments that lie within the lines of an argument.
+fn extract_comments_trailing(
+    min: i64,
+    max: i64,
+    acc: &mut Vec<Item>,
+    comments: &mut Vec<FComment>,
+    comments_flag: &mut bool,
+) {
+    let count = comments.iter().take_while(|comment| comment.line >= min && comment.line <= max).count();
+    if count > 0 {
+        *comments_flag = true;
+    }
+    for comment in comments.drain(..count) {
+        acc.push((comment.text, empty(), 1));
+    }
+}
+
+/// If the document is immediately followed by a comment which is followed by newlines, its
+/// newlines did not consider the comment, so they are reduced to one.
+fn adjust_trailing_newlines(doc_triplet: Item, doc_end: i64, comments: &[FComment]) -> Item {
+    let (doc, next_line, newlines) = doc_triplet;
+    match comments.first() {
+        Some(comment) if newlines > 1 && comment.line == doc_end + 1 => (doc, next_line, 1),
+        _ => (doc, next_line, newlines),
+    }
+}
+
+/// `merge_algebra_with_comments/2`: the line rules of the formatter (`{doc, next_line, newlines}`).
+pub fn merge_algebra_with_comments(items: &[Item]) -> Vec<Doc> {
     let mut out = Vec::with_capacity(items.len());
-    let count = items.len();
-    let mut left = left;
-    for (index, (doc, next_line, newlines)) in items.into_iter().enumerate() {
-        let right = if newlines >= 2 { line() } else { next_line };
-        let doc = if left != empty() { concat(left.clone(), doc) } else { doc };
-        let doc = if index + 1 < count && right != empty() {
-            concat(doc, concat(collapse_lines(2), right.clone()))
-        } else {
-            doc
-        };
+    let mut left = empty();
+    for (index, (doc, next_line, newlines)) in items.iter().enumerate() {
+        let right = if *newlines >= 2 { line() } else { next_line.clone() };
+        let mut doc = if left != empty() { concat(left.clone(), doc.clone()) } else { doc.clone() };
+        if index + 1 < items.len() && right != empty() {
+            doc = concat(doc, concat(collapse_lines(2), right.clone()));
+        }
         out.push(group(doc));
         left = right;
     }
     out
-}
-
-/// `pop_comments/3` on quoted expressions, returning the raw comments.
-pub fn pop_comments_raw(quoted: &Q, pop_leading: bool, pop_trailing: bool) -> (Vec<Comment>, Vec<Comment>, Q) {
-    match quoted {
-        Q::Node { form, meta, args } => {
-            let mut meta = meta.clone();
-            let leading = pop_comment_metadata(&mut meta, "leading_comments", pop_leading);
-            let trailing = pop_comment_metadata(&mut meta, "trailing_comments", pop_trailing);
-
-            let (leading, form, args) = if !pop_leading || !leading.is_empty() {
-                (leading, (**form).clone(), args.clone())
-            } else if binary_operator(quoted) {
-                let Args::List(list) = args else { unreachable!("binary operators have arguments") };
-                let (leading, list) = pop_left_operand_comments(list);
-                (leading, (**form).clone(), Args::List(list))
-            } else {
-                pop_call_target_comments(form, args)
-            };
-            (leading, trailing, Q::Node { form: Box::new(form), meta, args })
-        }
-        Q::Tuple2(left, right) => {
-            let (leading, trailing, left) = pop_comments_raw(left, pop_leading, pop_trailing);
-            let (right_leading, right_trailing, right) = pop_comments_raw(
-                right,
-                pop_leading && leading.is_empty(),
-                pop_trailing && trailing.is_empty(),
-            );
-            let mut all_leading = leading;
-            all_leading.extend(right_leading);
-            let mut all_trailing = trailing;
-            all_trailing.extend(right_trailing);
-            (all_leading, all_trailing, Q::Tuple2(Box::new(left), Box::new(right)))
-        }
-        Q::List(items) => {
-            let mut leading = Vec::new();
-            let mut trailing = Vec::new();
-            let mut popped = Vec::with_capacity(items.len());
-            for item in items {
-                let (new_leading, new_trailing, item) = pop_comments_raw(item, pop_leading, pop_trailing);
-                leading.extend(new_leading);
-                trailing.extend(new_trailing);
-                popped.push(item);
-            }
-            (leading, trailing, Q::List(popped))
-        }
-        other => (Vec::new(), Vec::new(), other.clone()),
-    }
-}
-
-/// `pop_comment_metadata/3`: `Keyword.pop(meta, key, [])` when `pop` is true.
-fn pop_comment_metadata(meta: &mut Meta, key: &str, pop: bool) -> Vec<Comment> {
-    if !pop {
-        return Vec::new();
-    }
-    let comments = meta.comments(key).cloned().unwrap_or_default();
-    meta.delete(key);
-    comments
-}
-
-/// `pop_left_operand_comments/1`: the left operand of an operator is written first,
-/// so its leading comments are written before the whole operator.
-fn pop_left_operand_comments(args: &[Q]) -> (Vec<Comment>, Vec<Q>) {
-    match args.split_first() {
-        Some((left @ Q::Node { .. }, right)) => {
-            let (leading, _trailing, left) = pop_comments_raw(left, true, false);
-            let mut out = vec![left];
-            out.extend_from_slice(right);
-            (leading, out)
-        }
-        _ => (Vec::new(), args.to_vec()),
-    }
-}
-
-/// `pop_call_target_comments/2`: the target of an access, remote call, or anonymous function
-/// call is written first, so its leading comments are written before the whole call.
-fn pop_call_target_comments(form: &Q, args: &Args) -> (Vec<Comment>, Q, Args) {
-    if let (Some((module, fun)), Args::List(list)) = (remote_parts(form), args) {
-        if is_atom(module, "Access") && is_atom(fun, "get") {
-            if let [target, arg] = list.as_slice() {
-                let (leading, _trailing, target) = pop_comments_raw(target, true, false);
-                return (leading, form.clone(), Args::List(vec![target, arg.clone()]));
-            }
-        }
-    }
-    if let Q::Node { form: dot, meta: dot_meta, args: Args::List(dot_args) } = form {
-        if is_atom(dot, ".") {
-            if let Some((target, rest)) = dot_args.split_first() {
-                let (leading, _trailing, target) = pop_comments_raw(target, true, false);
-                let mut new_args = vec![target];
-                new_args.extend_from_slice(rest);
-                let form = Q::Node { form: dot.clone(), meta: dot_meta.clone(), args: Args::List(new_args) };
-                return (leading, form, args.clone());
-            }
-        }
-    }
-    (Vec::new(), form.clone(), args.clone())
-}
-
-/// `formatted_trailing_comments/1`.
-pub fn formatted_trailing_comments(meta: &Meta) -> Vec<FComment> {
-    format_comments(meta.comments("trailing_comments").map(Vec::as_slice).unwrap_or(&[]), Position::Trailing)
-}
-
-/// `formatted_closing_leading_comments/1`.
-pub fn formatted_closing_leading_comments(meta: &Meta) -> Vec<FComment> {
-    let comments = meta.kw("closing").and_then(|closing| closing.comments("leading_comments"));
-    format_comments(comments.map(Vec::as_slice).unwrap_or(&[]), Position::Trailing)
-}
-
-/// `append_comments/2` (takes the raw comments of the metadata).
-pub fn append_comments(doc: Doc, comments: Vec<Comment>) -> Doc {
-    if comments.is_empty() {
-        return doc;
-    }
-    let acc = if doc == empty() { Vec::new() } else { vec![(doc, empty(), 1)] };
-    let mut acc = add_comments_to_acc(acc, format_comments(&comments, Position::Trailing));
-    acc.reverse();
-    fold_line(merge_algebra_with_comments(acc, empty()))
-}
-
-/// `prepend_comments/2`.
-pub fn prepend_comments(doc: Doc, comments: Vec<FComment>) -> Doc {
-    if comments.is_empty() {
-        return doc;
-    }
-    let mut acc = add_comments_to_acc(Vec::new(), comments);
-    if doc != empty() {
-        acc.insert(0, (doc, empty(), 1));
-    }
-    acc.reverse();
-    fold_line(merge_algebra_with_comments(acc, empty()))
 }
 
 /// `Enum.reduce(docs, &line(&2, &1))`: a left fold of mandatory line breaks.
@@ -286,55 +277,12 @@ pub fn fold_line(docs: Vec<Doc>) -> Doc {
     docs.into_iter().reduce(line_between).unwrap_or_else(empty)
 }
 
-/// `quoted_to_algebra_with_comments/5`. `fun` receives each popped item and the items after it.
-pub fn quoted_to_algebra_with_comments<T: Commented>(
-    args: Vec<T>,
-    acc: Vec<Item>,
-    trailing_comments: Vec<FComment>,
-    state: State,
-    mut fun: impl FnMut(&T, &[T], State) -> (Item, State),
-) -> (Vec<Doc>, bool, State) {
-    let (reverse_docs, comments, state) = each_quoted_to_algebra_with_comments(&args, acc, state, false, &mut fun);
-    let has_trailing = !trailing_comments.is_empty();
-    let reverse_docs = add_comments_to_acc(reverse_docs, trailing_comments);
-    let mut ordered = reverse_docs;
-    ordered.reverse();
-    (merge_algebra_with_comments(ordered, empty()), comments || has_trailing, state)
-}
-
-/// `each_quoted_to_algebra_with_comments/5`.
-fn each_quoted_to_algebra_with_comments<T: Commented>(
-    args: &[T],
-    mut acc: Vec<Item>,
-    mut state: State,
-    mut comments: bool,
-    fun: &mut impl FnMut(&T, &[T], State) -> (Item, State),
-) -> (Vec<Item>, bool, State) {
-    for (index, arg) in args.iter().enumerate() {
-        let (leading, trailing, arg) = arg.pop_formatted();
-        acc = add_comments_to_acc(acc, leading.clone());
-        let (doc_triplet, next_state) = fun(&arg, &args[index + 1..], state);
-        state = next_state;
-        acc.insert(0, doc_triplet);
-        acc = add_comments_to_acc(acc, trailing.clone());
-        comments = comments || !leading.is_empty() || !trailing.is_empty();
+/// `eol_or_comments?/2`: the expression is written over several lines, or a comment is inside it.
+pub fn eol_or_comments(meta: &Meta, state: &State) -> bool {
+    if eol(meta, state) {
+        return true;
     }
-    (acc, comments, state)
-}
-
-/// `comments?/1`: the quoted expression has leading or trailing comments.
-pub fn has_comments(quoted: &Q) -> bool {
-    let (leading, trailing, _) = pop_comments_raw(quoted, true, true);
-    !leading.is_empty() || !trailing.is_empty()
-}
-
-/// `operand_leading_comments?/1`.
-pub fn operand_leading_comments(quoted: &Q) -> bool {
-    let (leading, _trailing, _) = pop_comments_raw(quoted, true, false);
-    !leading.is_empty()
-}
-
-/// `prepend_binary_operand_comments/2`.
-pub fn prepend_binary_operand_comments(doc: Doc, state: State, comments: Vec<FComment>) -> (Doc, State) {
-    (prepend_comments(doc, comments), state)
+    let min_line = line_of(meta);
+    let max_line = closing_line(meta);
+    state.comments.iter().any(|comment| comment.line > min_line && comment.line < max_line)
 }
