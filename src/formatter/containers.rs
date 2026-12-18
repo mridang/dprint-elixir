@@ -106,13 +106,6 @@ pub fn binary_to_atom_to_algebra(quoted: &Q, entries: &[Q], context: Ctx, state:
     if !interpolated(entries) {
         return remote_to_algebra(quoted, context, state);
     }
-    if state.migrate_atom_interpolations {
-        let Q::Node { args: Args::List(call_args), .. } = quoted else { unreachable!("calls are triples") };
-        let bitstring = call_args.first().cloned().unwrap_or(Q::List(Vec::new()));
-        let form = Q::node(".", Meta::default(), vec![Q::Atom("String".into()), Q::Atom("to_unsafe_atom".into())]);
-        let call = Q::Node { form: Box::new(form), meta: Meta::default(), args: Args::List(vec![bitstring]) };
-        return quoted_to_algebra(&call, context, state);
-    }
     interpolation_to_algebra(entries, "\"", state, ":\"", "\"")
 }
 

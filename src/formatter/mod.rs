@@ -31,7 +31,6 @@ pub struct State {
     pub locals_without_parens: Vec<(String, Arity)>,
     pub operand_nesting: usize,
     pub skip_eol: bool,
-    pub migrate_atom_interpolations: bool,
     pub migrate_bitstring_modifiers: bool,
     pub migrate_call_parens_on_pipe: bool,
     pub migrate_charlists_as_sigils: bool,
@@ -47,7 +46,6 @@ impl Default for State {
             locals_without_parens: default_locals_without_parens(),
             operand_nesting: 2,
             skip_eol: false,
-            migrate_atom_interpolations: false,
             migrate_bitstring_modifiers: false,
             migrate_call_parens_on_pipe: false,
             migrate_charlists_as_sigils: false,
@@ -411,11 +409,22 @@ fn node_to_algebra(form: &Q, meta: &Meta, args: &Args, quoted: &Q, context: Ctx,
         }
     }
 
-    // The nullary range is only kept as is inside delimiters, such as
-    // foo(..) and foo[..], as elsewhere it may be read as a binary operator
+    // The nullary range is only written in parentheses where it would be read as an operator
     if is_atom(form, "..") && list.is_empty() {
-        let doc = if matches!(context, Ctx::ParensArg | Ctx::ParensOneArg) { string("..") } else { string("(..)") };
+        let doc = if matches!(context, Ctx::NoParensArg | Ctx::NoParensOneArg) { string("(..)") } else { string("..") };
         return (doc, state);
+    }
+
+    if let Some(rewritten) = unless_migration(form, meta, list) {
+        if state.migrate_unless {
+            return quoted_to_algebra(&rewritten, context, state);
+        }
+    }
+    if state.migrate_unless {
+        if defmacro_unless(form, list) {
+            let state = State { migrate_unless: false, ..state };
+            return quoted_to_algebra(quoted, context, state);
+        }
     }
 
     // ...
@@ -911,4 +920,65 @@ pub fn join_doc(join: Join) -> Doc {
         Join::Line => line(),
         _ => break_(" "),
     }
+}
+
+/// Elixir's `migrate_unless` rewrites: `unless` becomes `if` with a negated condition, and the
+/// pipeline forms negate the piped value or the condition before `unless`.
+fn unless_migration(form: &Q, meta: &Meta, list: &[Q]) -> Option<Q> {
+    let Q::Atom(name) = form else { return None };
+    match (name.as_str(), list) {
+        ("unless", [condition, block]) => {
+            Some(Q::node("if", meta.clone(), vec![negate_condition(condition), block.clone()]))
+        }
+        ("|>", [left, Q::Node { form: unless, meta: meta2, args: Args::List(rhs) }])
+            if is_atom(unless, "unless") && rhs.len() == 1 =>
+        {
+            let if_call = Q::node("if", meta2.clone(), vec![rhs[0].clone()]);
+            let negated = if matches!(left, Q::Node { form, .. } if is_atom(form, "|>")) {
+                let kernel_bang = Q::Node {
+                    form: Box::new(Q::node(".", Meta::default(), vec![Q::Atom("Kernel".into()), Q::Atom("!".into())])),
+                    meta: Meta(vec![("closing".into(), MetaValue::Kw(Meta::default()))]),
+                    args: Args::List(Vec::new()),
+                };
+                Q::node("|>", Meta::default(), vec![left.clone(), kernel_bang])
+            } else {
+                negate_condition(left)
+            };
+            Some(Q::node("|>", meta.clone(), vec![negated, if_call]))
+        }
+        _ => None,
+    }
+}
+
+/// `{atom, _, [{:unless, _, _}, _]}` inside `defmacro`/`defmacrop`: the head is not rewritten.
+fn defmacro_unless(form: &Q, list: &[Q]) -> bool {
+    matches!(form, Q::Atom(fun) if fun == "defmacro" || fun == "defmacrop")
+        && matches!(list, [Q::Node { form: u, .. }, _] if is_atom(u, "unless"))
+}
+
+const BOOL_OPERATORS: &[&str] = &[">", ">=", "<", "<=", "in"];
+const GUARDS: &[&str] = &[
+    "is_atom", "is_boolean", "is_nil", "is_number", "is_integer", "is_float", "is_binary", "is_map", "is_struct",
+    "is_non_struct_map", "is_exception", "is_list", "is_tuple", "is_function", "is_reference", "is_pid", "is_port",
+];
+
+/// `negate_condition/1`: the condition of an `unless` written as its negation.
+fn negate_condition(condition: &Q) -> Q {
+    let not = |q: &Q| Q::node("not", Meta::default(), vec![q.clone()]);
+    if let Q::Node { form, meta, args: Args::List(list) } = condition {
+        if let Q::Atom(name) = form.as_ref() {
+            let name = atom_name_stripped(name);
+            match (name, list.as_slice()) {
+                ("!" | "not", [_]) => return list[0].clone(),
+                (op, [_, _]) if BOOL_OPERATORS.contains(&op) => return not(condition),
+                (guard, [_, ..]) if GUARDS.contains(&guard) => return not(condition),
+                ("==", [l, r]) => return Q::node("!=", meta.clone(), vec![l.clone(), r.clone()]),
+                ("===", [l, r]) => return Q::node("!==", meta.clone(), vec![l.clone(), r.clone()]),
+                ("!=", [l, r]) => return Q::node("==", meta.clone(), vec![l.clone(), r.clone()]),
+                ("!==", [l, r]) => return Q::node("===", meta.clone(), vec![l.clone(), r.clone()]),
+                _ => {}
+            }
+        }
+    }
+    Q::node("!", Meta::default(), vec![condition.clone()])
 }
