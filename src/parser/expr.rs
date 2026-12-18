@@ -77,7 +77,12 @@ impl Parser {
     }
 
     fn expr_loop(&mut self, min: u32, cx: Cx) -> Res<Ex> {
-        let mut left = self.prefix(min, cx)?;
+        let left = self.prefix(min, cx)?;
+        self.continue_expr(left, min, cx)
+    }
+
+    /// The binary operators at or above `min` after an operand that is already parsed.
+    pub fn continue_expr(&mut self, mut left: Ex, min: u32, cx: Cx) -> Res<Ex> {
         while let Some(bin) = self.peek_binary() {
             if bin.prec < min {
                 break;

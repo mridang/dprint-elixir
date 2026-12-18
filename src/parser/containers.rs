@@ -164,8 +164,9 @@ impl Parser {
             let update = Q::node("|", pipe_meta, vec![first.q, Q::List(pairs)]);
             return Ok(map_node(&open, &close, vec![update]));
         }
+        // A key may go on through the operators looser than `|`, such as `::` and `when`.
+        let mut key = self.continue_expr(first, 0, Cx::CONTAINER)?;
         let mut pairs = Vec::new();
-        let mut key = first;
         loop {
             if self.at_assoc() {
                 let assoc = self.expect_assoc()?;
@@ -240,10 +241,14 @@ impl Parser {
                 pairs.extend(self.map_kw_data()?);
                 break;
             }
-            let key = self.expr(ABOVE_PIPE, Cx::CONTAINER)?;
-            let assoc = self.expect_assoc()?;
-            let value = self.expr(0, Cx::CONTAINER)?;
-            pairs.push(Q::Tuple2(Box::new(with_assoc(key.q, &assoc)), Box::new(value.q)));
+            let key = self.expr(0, Cx::CONTAINER)?;
+            if self.at_assoc() {
+                let assoc = self.expect_assoc()?;
+                let value = self.expr(0, Cx::CONTAINER)?;
+                pairs.push(Q::Tuple2(Box::new(with_assoc(key.q, &assoc)), Box::new(value.q)));
+            } else {
+                pairs.push(key.q);
+            }
             if self.eat_punct(",").is_none() {
                 break;
             }
@@ -295,5 +300,15 @@ mod tests {
     #[test]
     fn map_keywords_after_pairs_may_end_in_a_comma() {
         assert_eq!(sexp(&one("%{:b => 2, a: 1,}")), "(%{} {(__block__ b) (__block__ 2)} {(__block__ a) (__block__ 1)})");
+    }
+
+    #[test]
+    fn map_key_goes_on_through_type_op() {
+        assert_eq!(sexp(&one("%{k :: v => 1}")), "(%{} {(:: k v) (__block__ 1)})");
+    }
+
+    #[test]
+    fn map_update_takes_a_bare_call_as_its_only_item() {
+        assert_eq!(sexp(&one("%{x | unquote_splicing(foo: :bar)}")), "(%{} (| x [(unquote_splicing [{(__block__ foo) (__block__ bar)}])]))");
     }
 }
