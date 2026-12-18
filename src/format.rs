@@ -17,6 +17,12 @@ pub struct Options {
     pub force_do_end_blocks: bool,
     /// `migrate_bitstring_modifiers`: normalise the modifiers of `<<>>` segments.
     pub normalize_bitstring_modifiers: bool,
+    /// `migrate_call_parens_on_pipe`: add parentheses to calls on the right of `|>`.
+    pub migrate_call_parens_on_pipe: bool,
+    /// `migrate_charlists_as_sigils`: write charlists as `~c` sigils.
+    pub migrate_charlists_as_sigils: bool,
+    /// `migrate_unless`: rewrite `unless` as `if` with a negated condition.
+    pub migrate_unless: bool,
 }
 
 impl Default for Options {
@@ -26,6 +32,9 @@ impl Default for Options {
             locals_without_parens: Vec::new(),
             force_do_end_blocks: false,
             normalize_bitstring_modifiers: false,
+            migrate_call_parens_on_pipe: false,
+            migrate_charlists_as_sigils: false,
+            migrate_unless: false,
         }
     }
 }
@@ -38,6 +47,9 @@ impl Options {
             force_do_end_blocks: self.force_do_end_blocks,
             locals_without_parens: locals,
             migrate_bitstring_modifiers: self.normalize_bitstring_modifiers,
+            migrate_call_parens_on_pipe: self.migrate_call_parens_on_pipe,
+            migrate_charlists_as_sigils: self.migrate_charlists_as_sigils,
+            migrate_unless: self.migrate_unless,
             ..State::default()
         }
     }

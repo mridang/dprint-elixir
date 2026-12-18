@@ -35,6 +35,7 @@ pub struct State {
     pub migrate_bitstring_modifiers: bool,
     pub migrate_call_parens_on_pipe: bool,
     pub migrate_charlists_as_sigils: bool,
+    pub migrate_unless: bool,
     /// `inspect_opts.syntax_colors`: pairs of color key and ANSI sequence.
     pub syntax_colors: Vec<(String, String)>,
 }
@@ -50,6 +51,7 @@ impl Default for State {
             migrate_bitstring_modifiers: false,
             migrate_call_parens_on_pipe: false,
             migrate_charlists_as_sigils: false,
+            migrate_unless: false,
             syntax_colors: Vec::new(),
         }
     }

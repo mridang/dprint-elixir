@@ -79,6 +79,11 @@ impl SyncPluginHandler<Configuration> for ElixirPluginHandler {
         let force_do_end_blocks = get_value(&mut config, "forceDoEndBlocks", defaults.force_do_end_blocks, &mut diagnostics);
         let normalize_bitstring_modifiers =
             get_value(&mut config, "normalizeBitstringModifiers", defaults.normalize_bitstring_modifiers, &mut diagnostics);
+        let migrate_call_parens_on_pipe =
+            get_value(&mut config, "migrateCallParensOnPipe", defaults.migrate_call_parens_on_pipe, &mut diagnostics);
+        let migrate_charlists_as_sigils =
+            get_value(&mut config, "migrateCharlistsAsSigils", defaults.migrate_charlists_as_sigils, &mut diagnostics);
+        let migrate_unless = get_value(&mut config, "migrateUnless", defaults.migrate_unless, &mut diagnostics);
         diagnostics.extend(get_unknown_property_diagnostics(config));
         PluginResolveConfigurationResult {
             config: Configuration {
@@ -86,6 +91,9 @@ impl SyncPluginHandler<Configuration> for ElixirPluginHandler {
                 locals_without_parens,
                 force_do_end_blocks,
                 normalize_bitstring_modifiers,
+                migrate_call_parens_on_pipe,
+                migrate_charlists_as_sigils,
+                migrate_unless,
             },
             diagnostics,
             file_matching: FileMatchingInfo {
