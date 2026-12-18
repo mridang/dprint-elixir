@@ -326,7 +326,7 @@ fn node_to_algebra(form: &Q, meta: &Meta, args: &Args, quoted: &Q, context: Ctx,
         }
         // {{:., _, [:erlang, :binary_to_atom]}, _, [{:<<>>, _, entries} = bitstring, :utf8]}
         if is_atom(module, "erlang") && is_atom(fun, "binary_to_atom") {
-            if let [bitstring @ Q::Node { form: bin_form, args: Args::List(entries), .. }, utf8] = list {
+            if let [Q::Node { form: bin_form, args: Args::List(entries), .. }, utf8] = list {
                 if is_atom(bin_form, "<<>>") && is_atom(utf8, "utf8") {
                     return binary_to_atom_to_algebra(quoted, entries, context, state);
                 }
@@ -436,7 +436,7 @@ fn node_to_algebra(form: &Q, meta: &Meta, args: &Args, quoted: &Q, context: Ctx,
 
     // {fun, meta, args} when is_atom(fun) and is_list(args)
     if let Q::Atom(fun) = form {
-        return local_or_operator_to_algebra(fun, meta, list, quoted, context, state);
+        return local_or_operator_to_algebra(fun, meta, list, context, state);
     }
 
     // {_, _, args} when is_list(args)
@@ -512,7 +512,7 @@ fn block_literal_to_algebra(meta: &Meta, list: &[Q], quoted: &Q, context: Ctx, s
 }
 
 /// The clauses for `{fun, meta, args}` with an atom `fun`.
-fn local_or_operator_to_algebra(fun: &str, meta: &Meta, list: &[Q], quoted: &Q, context: Ctx, state: State) -> (Doc, State) {
+fn local_or_operator_to_algebra(fun: &str, meta: &Meta, list: &[Q], context: Ctx, state: State) -> (Doc, State) {
     if let Some((doc, state)) = maybe_sigil_to_algebra(fun, meta, list, &state) {
         return (doc, state);
     }
@@ -581,7 +581,7 @@ fn keyword_key_doc(left_arg: &Q, state: State) -> (Doc, State) {
             let formatted = inspect_atom_key(atom);
             (colored(string(&formatted), "atom", &state), state)
         }
-        Q::Node { form, args: Args::List(list), .. } => {
+        Q::Node { args: Args::List(list), .. } => {
             let entries = match list.as_slice() {
                 [Q::Node { args: Args::List(entries), .. }, _] => entries.clone(),
                 _ => unreachable!("interpolated keyword keys are binary_to_atom calls"),

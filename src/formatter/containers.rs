@@ -208,10 +208,6 @@ pub fn bitstring_segment_to_algebra((segment, i): (&Q, i64), state: State, last:
     (bitstring_wrap_parens(doc, i, last), state)
 }
 
-fn state_migrate_modifiers(state: &State) -> bool {
-    state.migrate_bitstring_modifiers
-}
-
 /// `bitstring_spec_to_algebra/4`.
 fn bitstring_spec_to_algebra(spec: &Q, state: State, normalize_modifiers: bool, paren_op: &str) -> (Doc, State) {
     if let Q::Node { form, args: Args::List(parts), .. } = spec {

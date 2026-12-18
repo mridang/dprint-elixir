@@ -14,8 +14,6 @@
 //! - `container_doc` callbacks return a `Doc` only; they cannot return an updated
 //!   `Inspect.Opts`, so the remaining limit is threaded by the helper itself.
 
-use std::collections::VecDeque;
-
 /// Maximum width. `None` is `:infinity`.
 pub type Width = Option<usize>;
 

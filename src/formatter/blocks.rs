@@ -34,7 +34,6 @@ pub fn block_to_algebra(quoted: &Q, state: State) -> (Doc, State) {
                     block_args_to_algebra(std::slice::from_ref(quoted), Vec::new(), state)
                 }
             }
-            _ => block_args_to_algebra(std::slice::from_ref(quoted), Vec::new(), state),
         },
         _ => block_args_to_algebra(std::slice::from_ref(quoted), Vec::new(), state),
     }
@@ -225,7 +224,7 @@ fn clause_to_algebra_without_comments(clause: &Q, state: State) -> (Doc, State) 
     }
 
     let nesting = state.operand_nesting;
-    let mut state = State { operand_nesting: nesting + 2, ..state };
+    let state = State { operand_nesting: nesting + 2, ..state };
     let (args_doc, mut state) = clause_args_to_algebra_with_comments(args_items(args), state);
     state.operand_nesting = nesting;
     let (body_doc, state) = block_to_algebra(body, state);
