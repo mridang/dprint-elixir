@@ -11,6 +11,7 @@ use serde::Serialize;
 pub mod algebra;
 pub mod ast;
 pub mod format;
+pub mod quoted;
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
