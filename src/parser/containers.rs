@@ -158,15 +158,29 @@ impl Parser {
         }
         let first = self.expr(ABOVE_PIPE, Cx::CONTAINER)?;
         if let Some(pipe) = self.eat_pipe() {
-            let pairs = self.map_pairs_after_base()?;
-            let close = self.expect_close("}")?;
-            let pipe_meta = super::helpers::op_meta(pipe.line, pipe.column, pipe.meta.newlines.unwrap_or(0));
-            let update = Q::node("|", pipe_meta, vec![first.q, Q::List(pairs)]);
-            return Ok(map_node(&open, &close, vec![update]));
+            if self.at_kw() {
+                let pairs = self.map_kw_data()?;
+                return self.map_update(&open, first, &pipe, pairs);
+            }
+            let second = self.expr(ABOVE_PIPE, Cx::CONTAINER)?;
+            if self.peek_binary().is_some() {
+                // `x | a :: b => 1` is the pair `(x | a) :: b`, not an update.
+                let joined = super::expr::build_op(first, pipe, second)?;
+                let key = self.continue_expr(joined, 0, Cx::CONTAINER)?;
+                return self.map_pairs(&open, key);
+            }
+            let pairs = self.map_pairs_after_base(second)?;
+            return self.map_update(&open, first, &pipe, pairs);
         }
         // A key may go on through the operators looser than `|`, such as `::` and `when`.
-        let mut key = self.continue_expr(first, 0, Cx::CONTAINER)?;
+        let key = self.continue_expr(first, 0, Cx::CONTAINER)?;
+        self.map_pairs(&open, key)
+    }
+
+    /// The pairs of a map from its first key on, the key having been parsed.
+    fn map_pairs(&mut self, open: &Token, first: Ex) -> Res<Q> {
         let mut pairs = Vec::new();
+        let mut key = first;
         loop {
             if self.at_assoc() {
                 let assoc = self.expect_assoc()?;
@@ -189,7 +203,15 @@ impl Parser {
             key = self.expr(0, Cx::CONTAINER)?;
         }
         let close = self.expect_close("}")?;
-        Ok(map_node(&open, &close, pairs))
+        Ok(map_node(open, &close, pairs))
+    }
+
+    /// `base | items`: a map update, its `|` recording the newlines after it.
+    fn map_update(&mut self, open: &Token, base: Ex, pipe: &Token, pairs: Vec<Q>) -> Res<Q> {
+        let close = self.expect_close("}")?;
+        let pipe_meta = super::helpers::op_meta(pipe.line, pipe.column, pipe.meta.newlines.unwrap_or(0));
+        let update = Q::node("|", pipe_meta, vec![base.q, Q::List(pairs)]);
+        Ok(map_node(open, &close, vec![update]))
     }
 
     /// `kw_data` in a map: keyword pairs that may end in one comma before the closing brace.
@@ -229,19 +251,11 @@ impl Parser {
         }
     }
 
-    /// The pairs or keywords after `base |` in a map update.
-    fn map_pairs_after_base(&mut self) -> Res<Vec<Q>> {
+    /// The items of a map update after `base |`, the first item having been parsed as `first`.
+    fn map_pairs_after_base(&mut self, first: Ex) -> Res<Vec<Q>> {
         let mut pairs = Vec::new();
+        let mut key = first;
         loop {
-            self.eat_eol();
-            if self.at_punct("}") {
-                break;
-            }
-            if self.at_kw() {
-                pairs.extend(self.map_kw_data()?);
-                break;
-            }
-            let key = self.expr(0, Cx::CONTAINER)?;
             if self.at_assoc() {
                 let assoc = self.expect_assoc()?;
                 let value = self.expr(0, Cx::CONTAINER)?;
@@ -252,6 +266,15 @@ impl Parser {
             if self.eat_punct(",").is_none() {
                 break;
             }
+            self.eat_eol();
+            if self.at_punct("}") {
+                break;
+            }
+            if self.at_kw() {
+                pairs.extend(self.map_kw_data()?);
+                break;
+            }
+            key = self.expr(0, Cx::CONTAINER)?;
         }
         Ok(pairs)
     }
@@ -310,5 +333,10 @@ mod tests {
     #[test]
     fn map_update_takes_a_bare_call_as_its_only_item() {
         assert_eq!(sexp(&one("%{x | unquote_splicing(foo: :bar)}")), "(%{} (| x [(unquote_splicing [{(__block__ foo) (__block__ bar)}])]))");
+    }
+
+    #[test]
+    fn pipe_before_a_looser_operator_is_part_of_the_key() {
+        assert_eq!(sexp(&one("%{x | a :: b => 1}")), "(%{} {(:: (| x a) b) (__block__ 1)})");
     }
 }
