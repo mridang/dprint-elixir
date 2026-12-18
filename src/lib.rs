@@ -14,6 +14,7 @@ pub mod convert;
 pub mod format;
 pub mod formatter;
 pub mod quoted;
+pub mod recover;
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]

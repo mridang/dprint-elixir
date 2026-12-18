@@ -8,7 +8,8 @@
 //! `elixir_parser.yrl` does, so the concrete tree is walked as it is.
 
 use crate::formatter::augmented_binary_op;
-use tree_sitter::{Node, Parser};
+use crate::recover::{self, Swaps};
+use tree_sitter::{Node, Parser, Tree};
 
 /// A 1-based line and 1-based character column, as Elixir reports them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -249,17 +250,39 @@ impl Ast {
 /// The AST is the expression itself when the file holds one expression, a `Block`
 /// holding every top-level expression otherwise, and an empty `Block` for an empty file.
 pub fn parse(src: &str) -> Result<(Ast, Vec<Comment>), String> {
+    let tree = parse_tree(src)?;
+    let root = tree.root_node();
+    if !root.has_error() {
+        return build(src, Swaps::new(), root);
+    }
+    let error = syntax_error(&Conv::new(src, Swaps::new()), root);
+    // The grammar rejects some constructs Elixir accepts: rewrite them to the shape it takes,
+    // and read the original text back from the rewritten offsets.
+    let Some((rewritten, swaps)) = recover::recover(src, &tree) else {
+        return Err(error);
+    };
+    let rewritten_tree = parse_tree(&rewritten)?;
+    if rewritten_tree.root_node().has_error() {
+        return Err(error);
+    }
+    build(&rewritten, swaps, rewritten_tree.root_node())
+}
+
+fn parse_tree(src: &str) -> Result<Tree, String> {
     let mut parser = Parser::new();
     parser
         .set_language(&tree_sitter_elixir::LANGUAGE.into())
         .map_err(|e| e.to_string())?;
-    let tree = parser.parse(src, None).ok_or_else(|| "parse failed".to_string())?;
-    let root = tree.root_node();
-    let conv = Conv::new(src);
-    if root.has_error() {
-        let at = first_error(root).map(|n| conv.pos(n.start_byte())).unwrap_or_default();
-        return Err(format!("syntax error at {}:{}", at.line, at.column));
-    }
+    parser.parse(src, None).ok_or_else(|| "parse failed".to_string())
+}
+
+fn syntax_error(conv: &Conv, root: Node) -> String {
+    let at = first_error(root).map(|n| conv.pos(n.start_byte())).unwrap_or_default();
+    format!("syntax error at {}:{}", at.line, at.column)
+}
+
+fn build(src: &str, swaps: Swaps, root: Node) -> Result<(Ast, Vec<Comment>), String> {
+    let conv = Conv::new(src, swaps);
     let ast = conv.source(root)?;
     let comments = conv.comments(root);
     Ok((ast, comments))
@@ -432,13 +455,20 @@ fn push_text(parts: &mut Vec<StrPart>, text: &str) {
 struct Conv<'a> {
     src: &'a str,
     line_starts: Vec<usize>,
+    /// The original text of the spans `recover` rewrote, by offset.
+    swaps: Swaps,
 }
 
 impl<'a> Conv<'a> {
-    fn new(src: &'a str) -> Self {
+    fn new(src: &'a str, swaps: Swaps) -> Self {
         let mut line_starts = vec![0];
         line_starts.extend(src.match_indices('\n').map(|(i, _)| i + 1));
-        Conv { src, line_starts }
+        Conv { src, line_starts, swaps }
+    }
+
+    /// The original text of a span `recover` rewrote at `byte`, if it rewrote one there.
+    fn swapped(&self, byte: usize) -> Option<&str> {
+        self.swaps.get(&byte).map(String::as_str)
     }
 
     fn text<'t>(&self, n: Node<'t>) -> &'a str {
@@ -664,7 +694,14 @@ impl<'a> Conv<'a> {
     fn expr(&self, n: Node) -> Result<Ast, String> {
         let meta = self.meta(n);
         let ast = match n.kind() {
-            "identifier" | "operator_identifier" => Ast::Var { meta, name: normalize_identifier(self.text(n)) },
+            "identifier" | "operator_identifier" => {
+                // `@` read as the bare name `a` by `recover`.
+                let name = match self.swapped(n.start_byte()) {
+                    Some(original) => original.to_string(),
+                    None => normalize_identifier(self.text(n)),
+                };
+                Ast::Var { meta, name }
+            }
             "alias" => {
                 let mut meta = meta;
                 let last_segment = self.text(n).rfind('.').map_or(0, |i| i + 1);
@@ -763,6 +800,17 @@ impl<'a> Conv<'a> {
                 } else {
                     self.expr(operand_node)?
                 };
+                // `//` read as the unary `+ ` by `recover`: Elixir reads `//x` as the division whose left
+                // operand is the variable `/`, which the formatter writes in parens.
+                if self.swapped(op.start_byte()) == Some("//") {
+                    let meta = self.meta(op);
+                    return Ok(Ast::Binary {
+                        meta: meta.clone(),
+                        op: "/".to_string(),
+                        left: Box::new(Ast::Var { meta, name: "/".to_string() }),
+                        right: Box::new(operand),
+                    });
+                }
                 Ast::Unary {
                     meta: self.meta(op),
                     op: self.text(op).to_string(),
@@ -989,6 +1037,14 @@ impl<'a> Conv<'a> {
 
     fn callee(&self, t: Node) -> Result<Callee, String> {
         match t.kind() {
+            // `f_(args)` with the `.` of `f.(args)` read as `_` by `recover`.
+            "identifier" if self.swapped(t.end_byte() - 1) == Some(".") => Ok(Callee::Anonymous {
+                target: Box::new(Ast::Var {
+                    meta: self.meta(t),
+                    name: normalize_identifier(&self.text(t)[..t.byte_range().len() - 1]),
+                }),
+                dot: self.pos(t.end_byte() - 1),
+            }),
             "identifier" => Ok(Callee::Local(normalize_identifier(self.text(t)))),
             "dot" if t.child_by_field_name("right").is_some_and(|r| r.kind() == "tuple") => {
                 Err("`x.{...}` as the callee of another call is not supported".to_string())
@@ -1009,8 +1065,27 @@ impl<'a> Conv<'a> {
 
     fn call(&self, n: Node) -> Result<Ast, String> {
         let mut meta = self.meta(n);
-        let callee = self.callee(field(n, "target")?)?;
-        let args = match content(n).into_iter().find(|c| c.kind() == "arguments") {
+        let target = field(n, "target")?;
+        let callee = self.callee(target)?;
+        let arguments = content(n).into_iter().find(|c| c.kind() == "arguments");
+        // `expr[key: value]` read as `expr(key: value)` by `recover`: the access is built again.
+        if let (Callee::Local(name), Some(a)) = (&callee, arguments) {
+            if self.swapped(a.start_byte()) == Some("[") {
+                let open = self.pos(a.start_byte());
+                let close = self.closing(a, 1);
+                // The keywords are the key: `Access.get(expr, [key: value])`, whose brackets the formatter prints.
+                let key = match self.items(a, false)?.as_slice() {
+                    [keywords @ Ast::List { .. }] => keywords.clone(),
+                    other => Ast::List { meta: Meta { pos: open, closing: Some(close), ..Meta::default() }, items: other.to_vec() },
+                };
+                return Ok(Ast::Access {
+                    meta: Meta { closing: Some(close), open: Some(open), newlines: self.newlines_after(a.start_byte() + 1), ..meta },
+                    target: Box::new(Ast::Var { meta: self.meta(target), name: name.clone() }),
+                    key: Box::new(key),
+                });
+            }
+        }
+        let args = match arguments {
             Some(a) => {
                 if children(a).first().is_some_and(|c| c.kind() == "(") {
                     meta.closing = Some(self.closing(a, 1));
@@ -1241,6 +1316,29 @@ mod tests {
         assert_eq!(crate::format::format_string("&(1 + 2).foo/1\n", 98).unwrap(), "&(1 + 2).foo/1");
         assert_eq!(crate::format::format_string("& a + b\n", 98).unwrap(), "&(a + b)");
         assert_eq!(crate::format::format_string("&1 + 2\n", 98).unwrap(), "&1 + 2");
+    }
+
+    // Recovered constructs
+
+    #[test]
+    fn double_slash_after_an_operator_is_the_division_of_a_variable() {
+        assert_eq!(crate::format::format_string("7 > //?\\n\n", 98).unwrap(), "7 > (//?\\n)");
+    }
+
+    #[test]
+    fn at_sign_before_an_operator_is_the_at_variable() {
+        assert_eq!(crate::format::format_string("@@/x\n", 98).unwrap(), "@@ / x");
+        assert_eq!(crate::format::format_string("@@@/x\n", 98).unwrap(), "@@@ / x");
+    }
+
+    #[test]
+    fn anonymous_call_takes_a_do_block() {
+        assert_eq!(crate::format::format_string("callback.(a, b) do :ok end\n", 98).unwrap(), "callback.(a, b) do\n  :ok\nend");
+    }
+
+    #[test]
+    fn access_with_keywords_keeps_the_brackets() {
+        assert_eq!(crate::format::format_string("expr[foo: bar, baz: bat]\n", 98).unwrap(), "expr[foo: bar, baz: bat]");
     }
 
     // Identifiers and calls

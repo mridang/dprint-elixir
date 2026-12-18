@@ -829,8 +829,9 @@ pub fn module_attribute_read(quoted: &Q) -> bool {
     match quoted {
         Q::Node { form, args: Args::List(list), .. } if is_atom(form, "@") && list.len() == 1 => {
             match &list[0] {
-                Q::Node { form: var, args: Args::Context(_), .. } => match var.as_ref() {
-                    Q::Atom(name) if name != "@" => classify_atom(name) == AtomClass::Identifier,
+                // `@@` is the variable `@`, which is not a read of a variable, so it falls to `at_variable?/1`.
+                Q::Node { form: var, args: Args::Context(_), .. } if !is_atom(var, "@") => match var.as_ref() {
+                    Q::Atom(name) => classify_atom(name) == AtomClass::Identifier,
                     _ => false,
                 },
                 other => at_variable(other),
