@@ -709,7 +709,7 @@ impl<'a> Conv<'a> {
                 }
                 let right = field(n, "right")?;
                 let mut meta = self.meta(op);
-                meta.newlines = self.newlines_between(op.end_byte(), right.start_byte());
+                meta.newlines = self.operator_newlines(field(n, "left")?, op, right);
                 Ast::Binary {
                     meta,
                     op: self.text(op).to_string(),
@@ -818,6 +818,14 @@ impl<'a> Conv<'a> {
 
     fn newlines_between(&self, from: usize, to: usize) -> u32 {
         self.src[from..to].matches('\n').count() as u32
+    }
+
+    /// The `newlines` of a binary operator: the line breaks before it, or after it, whichever
+    /// the parser keeps, as in `foo\n|> bar` and `foo |>\n  bar`.
+    fn operator_newlines(&self, left: Node, op: Node, right: Node) -> u32 {
+        let before = self.newlines_between(left.end_byte(), op.start_byte());
+        let after = self.newlines_between(op.end_byte(), right.start_byte());
+        before.max(after)
     }
 
     fn map(&self, n: Node, meta: Meta) -> Result<Ast, String> {
@@ -1324,6 +1332,16 @@ mod tests {
     #[test]
     fn range_with_step() {
         assert_eq!(sx_of("1..10//2"), "(// (.. 1 10) 2)");
+    }
+
+    #[test]
+    fn binary_operator_counts_line_breaks_around_it() {
+        for (src, newlines) in [("foo\n|> bar", 1), ("foo |>\n  bar", 1), ("foo\n\n|> bar", 2), ("foo |> bar", 0)] {
+            match parse_ok(src) {
+                Ast::Binary { meta, .. } => assert_eq!(meta.newlines, newlines, "{src:?}"),
+                other => panic!("{src:?} is not a binary operator: {other:?}"),
+            }
+        }
     }
 
     #[test]
