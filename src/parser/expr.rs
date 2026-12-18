@@ -105,7 +105,11 @@ impl Parser {
             let op = self.with_eol(tok.clone());
             let operand_min = unary_operand_prec(&tok.tok);
             let operand = self.expr(operand_min, cx)?;
-            return Ok(build_unary(op, operand));
+            let ex = build_unary(op, operand);
+            if matches!(tok.tok, Tok::Op(OpKind::AtOp, _)) {
+                return self.postfix(ex, min, cx);
+            }
+            return Ok(ex);
         }
         self.primary(min, cx)
     }
@@ -113,7 +117,7 @@ impl Parser {
     /// Whether a unary operator at the cursor has an operand. `..` and `...` alone are nullary.
     fn unary_has_operand(&self) -> bool {
         match self.peek_ahead(1) {
-            Some(next) => !matches!(&next.tok, Tok::Punct(p) if matches!(p.as_str(), "eol" | ";" | ")" | "]" | "}" | ">>" | "," | "end" | "do" | "->" | "%{}")) && !matches!(next.tok, Tok::Op(OpKind::StabOp, _)),
+            Some(next) => !matches!(&next.tok, Tok::Punct(p) if matches!(p.as_str(), "eol" | ";" | ")" | "]" | "}" | ">>" | "," | "end" | "do" | "->")) && !matches!(next.tok, Tok::Op(OpKind::StabOp, _)),
             None => false,
         }
     }

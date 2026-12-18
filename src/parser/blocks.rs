@@ -95,9 +95,11 @@ impl Parser {
         }
         if self.at_parens_clause() {
             let paren_open = self.bump().expect("open paren");
-            let (args, _) = self.clause_parens(&paren_open)?;
-            let arrow_or_when = self.peek_tok().cloned();
-            let (left, arrow) = match arrow_or_when {
+            let (args, paren_close) = self.clause_parens(&paren_open)?;
+            let parens_meta = super::with_closing(&paren_open, &paren_close);
+            let many = args.len() != 1;
+            let args = if many { args } else { vec![build_block(args, parens_meta.clone(), true)] };
+            let (left, arrow) = match self.peek_tok().cloned() {
                 Some(Tok::Op(OpKind::WhenOp, _)) => {
                     let when = self.bump().expect("when");
                     let rhs = self.expr(0, Cx::TOP)?;
@@ -112,7 +114,11 @@ impl Parser {
                     (args, arrow)
                 }
             };
-            return self.arrow_body_with_meta(arrow, left);
+            let mut item = self.arrow_body_with_meta(arrow, left)?;
+            if let (true, Item::Arrow { meta, .. }) = (many, &mut item) {
+                meta.0.insert(0, kv("parens", MetaValue::Kw(parens_meta)));
+            }
+            return Ok(item);
         }
         let (args, class) = self.clause_args()?;
         if self.peek_tok().is_some_and(|t| matches!(t, Tok::Op(OpKind::StabOp, _))) {
