@@ -52,7 +52,7 @@ fn inner_classify(name: &str) -> Inner {
     }
     // A single alias (`Basics`) and an identifier with `@` (`nonode@nohost`) tokenize as
     // something other than a plain identifier, so they are not callable.
-    if is_alias_piece(name) || is_identifier_with_at(name) {
+    if is_alias_piece(name) || is_identifier_with_at(name) || is_unicode_alias(name) {
         return Inner::NotCallable;
     }
     Inner::Other
@@ -96,6 +96,12 @@ fn is_elixir_alias(name: &str) -> bool {
         Some(rest) => rest.strip_prefix('.').is_some_and(|pieces| pieces.split('.').all(is_alias_piece)),
         None => false,
     }
+}
+
+/// `Ólá`: a non-ASCII uppercase start is tokenized as an alias, which is not callable.
+fn is_unicode_alias(name: &str) -> bool {
+    let mut chars = name.chars();
+    matches!(chars.next(), Some(c) if c.is_uppercase()) && chars.all(is_identifier_rest)
 }
 
 /// `nonode@nohost`: an identifier whose characters include `@`.
@@ -467,6 +473,8 @@ mod atom_tests {
         assert_eq!(classify_atom("foo bar"), AtomClass::Quoted);
         assert_eq!(classify_atom("foo?"), AtomClass::Identifier);
         assert_eq!(classify_atom("+"), AtomClass::Unquoted);
+        assert_eq!(classify_atom("Ólá"), AtomClass::Unquoted);
+        assert_eq!(classify_atom("Foo?"), AtomClass::Quoted);
     }
 
     #[test]
