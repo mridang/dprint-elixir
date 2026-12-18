@@ -76,11 +76,39 @@ fn is_identifier_rest(c: char) -> bool {
     c == '_' || c.is_alphanumeric()
 }
 
-/// `foo`, `foo?`, `foo!`, `_foo`, with unicode letters.
+/// `foo`, `foo?`, `foo!`, `_foo`, with unicode letters from a single script.
 fn is_identifier(name: &str) -> bool {
     let body = name.strip_suffix(['?', '!']).unwrap_or(name);
     let mut chars = body.chars();
-    matches!(chars.next(), Some(c) if is_identifier_start(c)) && chars.all(is_identifier_rest)
+    matches!(chars.next(), Some(c) if is_identifier_start(c)) && chars.all(is_identifier_rest) && single_script(body)
+}
+
+/// The scripts a letter may belong to, as a bit set, for the scripts the tokenizer checks.
+/// Characters with no script here (digits, `_`, `µ`) never narrow a name.
+fn script_set(c: char) -> Option<u8> {
+    const LATIN: u8 = 1;
+    const GREEK: u8 = 2;
+    const CYRILLIC: u8 = 4;
+    match c as u32 {
+        0x41..=0x5A | 0x61..=0x7A => Some(LATIN),
+        0xC0..=0x24F if c != '\u{D7}' && c != '\u{F7}' => Some(LATIN),
+        // U+03BC (mu) is also a Latin letter in the Unicode script extensions.
+        0x3BC => Some(GREEK | LATIN),
+        0x370..=0x3FF | 0x1F00..=0x1FFF => Some(GREEK),
+        0x400..=0x52F => Some(CYRILLIC),
+        _ => None,
+    }
+}
+
+/// Elixir rejects an identifier whose letters, within one `_`-separated part, share no script
+/// (`aб`, `ñα`), so such a name is quoted.
+fn single_script(name: &str) -> bool {
+    name.split('_').all(|part| {
+        part.chars()
+            .filter_map(script_set)
+            .fold(None, |acc: Option<u8>, set| Some(acc.map_or(set, |acc| acc & set)))
+            .is_none_or(|common| common != 0)
+    })
 }
 
 /// `Foo` or `Foo.Bar` pieces, which `valid_alias_piece?/1` accepts after `Elixir`.
@@ -105,6 +133,7 @@ fn is_tokenizable_word(name: &str) -> bool {
     let mut chars = body.chars();
     matches!(chars.next(), Some(c) if c == '_' || c.is_alphabetic())
         && chars.all(|c| is_identifier_rest(c) || c == '@')
+        && single_script(body)
 }
 
 /// `Code.Identifier.escape/2` for the quote character `"`.
@@ -469,6 +498,12 @@ mod atom_tests {
         assert_eq!(classify_atom("foo?"), AtomClass::Identifier);
         assert_eq!(classify_atom("+"), AtomClass::Unquoted);
         assert_eq!(classify_atom("Ólá"), AtomClass::Unquoted);
+        assert_eq!(classify_atom("aб"), AtomClass::Quoted);
+        assert_eq!(classify_atom("ñα"), AtomClass::Quoted);
+        assert_eq!(classify_atom("ólá"), AtomClass::Identifier);
+        assert_eq!(classify_atom("μs"), AtomClass::Identifier);
+        assert_eq!(classify_atom("aα_b"), AtomClass::Quoted);
+        assert_eq!(classify_atom("ab_ñ"), AtomClass::Identifier);
         assert_eq!(classify_atom("Foo?"), AtomClass::Unquoted);
         assert_eq!(classify_atom("ól@!"), AtomClass::Unquoted);
         assert_eq!(classify_atom("Foo.Bar"), AtomClass::Quoted);
