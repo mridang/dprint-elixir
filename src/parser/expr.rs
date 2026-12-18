@@ -105,7 +105,7 @@ impl Parser {
         let Some(tok) = self.peek().cloned() else {
             return self.error("syntax error: unexpected end of file");
         };
-        if starts_unary(&tok.tok) && self.unary_has_operand() {
+        if starts_unary(&tok.tok) && self.unary_has_operand(&tok.tok) {
             self.bump();
             let op = self.with_eol(tok.clone());
             let operand_min = unary_operand_prec(&tok.tok);
@@ -127,9 +127,21 @@ impl Parser {
     }
 
     /// Whether a unary operator at the cursor has an operand. `..` and `...` alone are nullary.
-    fn unary_has_operand(&self) -> bool {
-        match self.peek_ahead(1) {
-            Some(next) => !matches!(&next.tok, Tok::Punct(p) if matches!(p.as_str(), "eol" | ";" | ")" | "]" | "}" | ">>" | "," | "end" | "do" | "->")) && !matches!(next.tok, Tok::Op(OpKind::StabOp, _)),
+    fn unary_has_operand(&self, op: &Tok) -> bool {
+        // `unary_op_eol`: a newline after the operator is part of it, so the operand follows it. The
+        // ellipsis is a nullary operator, `ellipsis_op`, which takes no newline.
+        let mut k = 1;
+        if matches!(op, Tok::Op(OpKind::EllipsisOp, _)) {
+            if matches!(self.peek_ahead(1).map(|t| &t.tok), Some(Tok::Punct(p)) if p == "eol") {
+                return false;
+            }
+        } else {
+            while matches!(self.peek_ahead(k).map(|t| &t.tok), Some(Tok::Punct(p)) if p == "eol") {
+                k += 1;
+            }
+        }
+        match self.peek_ahead(k) {
+            Some(next) => !matches!(&next.tok, Tok::Punct(p) if matches!(p.as_str(), ";" | ")" | "]" | "}" | ">>" | "," | "end" | "do" | "->")) && !matches!(next.tok, Tok::Op(OpKind::StabOp, _)),
             None => false,
         }
     }
@@ -211,5 +223,15 @@ mod tests {
     #[test]
     fn a_prefix_operator_before_a_matched_operand_binds_tighter() {
         assert_eq!(sexp(&one("!a || 1")), "(|| (! a) (__block__ 1))");
+    }
+
+    #[test]
+    fn a_newline_after_a_unary_operator_leaves_its_operand_on_the_next_line() {
+        assert_eq!(sexp(&one("!\na")), "(! a)");
+    }
+
+    #[test]
+    fn an_ellipsis_before_a_newline_is_nullary() {
+        assert_eq!(sexp(&one("...\na")), "(__block__ (...) a)");
     }
 }
