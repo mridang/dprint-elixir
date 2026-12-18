@@ -1049,10 +1049,43 @@ impl<'a> Conv<'a> {
                 };
                 out.push(Ast::Pair { meta: Meta::default(), key: Box::new(key), value: Box::new(value) });
             }
-            // Any other expression is a bare entry, as in `%{hello, foo}`, which the parser accepts.
-            _ => out.push(self.expr(n)?),
+            // `=>` binds loosest in a map, so an operator above it takes the key before the arrow: the
+            // grammar nests `k :: v => w` as `k :: (v => w)`, and Elixir reads `(k :: v) => w`.
+            _ => match self.split_association(n)? {
+                Some((mut key, assoc, value)) => {
+                    key.meta_mut().assoc = Some(assoc);
+                    out.push(Ast::Pair { meta: Meta::default(), key: Box::new(key), value: Box::new(value) });
+                }
+                // Any other expression is a bare entry, as in `%{hello, foo}`, which the parser accepts.
+                None => out.push(self.expr(n)?),
+            },
         }
         Ok(())
+    }
+
+    /// The `=>` of a map entry the grammar nested inside the operand of another operator, as in
+    /// `k :: v => w`: the key is rebuilt with that operator, and the arrow's position and value are returned.
+    fn split_association(&self, n: Node) -> Result<Option<(Ast, Pos, Ast)>, String> {
+        if n.kind() != "binary_operator" {
+            return Ok(None);
+        }
+        let op = field(n, "operator")?;
+        if self.text(op) == "=>" {
+            return Ok(Some((self.expr(field(n, "left")?)?, self.pos(op.start_byte()), self.expr(field(n, "right")?)?)));
+        }
+        let right = field(n, "right")?;
+        let Some((key, assoc, value)) = self.split_association(right)? else {
+            return Ok(None);
+        };
+        let mut meta = self.meta(op);
+        meta.newlines = self.newlines_between(op.end_byte(), right.start_byte());
+        let key = Ast::Binary {
+            meta,
+            op: self.text(op).to_string(),
+            left: Box::new(self.expr(field(n, "left")?)?),
+            right: Box::new(key),
+        };
+        Ok(Some((key, assoc, value)))
     }
 
     fn callee(&self, t: Node) -> Result<Callee, String> {
@@ -1343,6 +1376,12 @@ mod tests {
     }
 
     // Recovered constructs
+    #[test]
+    fn association_under_an_operator_takes_the_operator_into_its_key() {
+        assert_eq!(crate::format::format_string("x = %{k :: ey => \"r\"}\n", 98).unwrap(), "x = %{(k :: ey) => \"r\"}");
+        assert_eq!(crate::format::format_string("x = %{a when b => 1, c <- d => 2}\n", 98).unwrap(), "x = %{(a when b) => 1, (c <- d) => 2}");
+    }
+
     #[test]
     fn struct_names_that_are_not_aliases_are_formatted_as_written() {
         assert_eq!(crate::format::format_string("x = %1{}\n", 98).unwrap(), "x = %1{}");
