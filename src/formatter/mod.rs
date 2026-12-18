@@ -478,7 +478,8 @@ fn block_literal_to_algebra(meta: &Meta, list: &[Q], quoted: &Q, context: Ctx, s
     }
 
     // {:__block__, meta, [integer]} when is_integer(integer)
-    if let [Q::Integer(token)] = list {
+    if let [Q::Integer(value)] = list {
+        let token = meta.str("token").unwrap_or(value);
         return (integer_to_algebra(token, &state), state);
     }
 

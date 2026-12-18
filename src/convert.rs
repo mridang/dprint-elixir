@@ -87,6 +87,30 @@ fn text_only(parts: &[StrPart]) -> Option<String> {
         .collect()
 }
 
+/// Codepoint of a `?c` character literal token.
+fn char_value(tok: &str) -> i64 {
+    let body = tok.strip_prefix('?').unwrap_or(tok);
+    let mut chars = body.chars();
+    match chars.next() {
+        Some('\\') => match chars.next() {
+            Some('n') => 10,
+            Some('t') => 9,
+            Some('r') => 13,
+            Some('s') => 32,
+            Some('0') => 0,
+            Some('a') => 7,
+            Some('b') => 8,
+            Some('f') => 12,
+            Some('v') => 11,
+            Some('e') => 27,
+            Some(c) => c as i64,
+            None => 92,
+        },
+        Some(c) => c as i64,
+        None => 0,
+    }
+}
+
 /// The formatter-facing quoted form of a whole file.
 pub fn to_quoted(ast: &Ast) -> Res<Q> {
     expr(ast)
@@ -162,6 +186,11 @@ fn interpolation(begin: Pos, end: Pos, exprs: &[Ast], charlist: bool) -> Res<Q> 
 /// interpolation: the string becomes a `<<>>` node with the delimiter on it.
 fn build(ast: &Ast) -> Res<Q> {
     Ok(match ast {
+        // The nullary range, as in `(..)`, is a call with no arguments; other operators used as
+        // names (`&+/2`) stay variables.
+        Ast::Var { meta: m, name } if name == ".." => {
+            Q::node(name, meta(vec![at(m.pos)]), Vec::new())
+        }
         Ast::Var { meta: m, name } => Q::var(name, meta(vec![at(m.pos)]), "nil"),
 
         Ast::Alias { meta: m, segments } => {
@@ -181,7 +210,8 @@ fn build(ast: &Ast) -> Res<Q> {
             Q::literal(meta(vec![token(m), at(m.pos)]), Q::Float(m.token.clone().unwrap_or_default()))
         }
         Ast::Char { meta: m } => {
-            Q::literal(meta(vec![token(m), at(m.pos)]), Q::Integer(m.token.clone().unwrap_or_default()))
+            let value = char_value(m.token.as_deref().unwrap_or(""));
+            Q::literal(meta(vec![token(m), at(m.pos)]), Q::Integer(value.to_string()))
         }
 
         Ast::Atom { meta: m } => {
@@ -945,6 +975,18 @@ mod tests {
         assert_eq!(
             conv("?a"),
             lit(vec![("token", s("?a")), ("line", i(1)), ("column", i(1))], Q::Integer("97".into()))
+        );
+    }
+
+    #[test]
+    fn parenthesised_nullary_range_is_a_call_without_arguments() {
+        assert_eq!(
+            conv("(..)"),
+            Q::node(
+                "..",
+                meta(vec![parens_entry(Pos { line: 1, column: 4 }, Pos { line: 1, column: 1 }), at(Pos { line: 1, column: 2 })]),
+                Vec::new(),
+            )
         );
     }
 
