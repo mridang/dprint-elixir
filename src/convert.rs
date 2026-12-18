@@ -63,23 +63,30 @@ fn unescape_parts(parts: &[StrPart], delimiter: Option<&str>) -> Vec<StrPart> {
 }
 
 fn unescape_delimiter(text: &str, delimiter: Option<&str>) -> String {
-    let Some(quote) = delimiter.and_then(|d| d.chars().next()).filter(|_| delimiter.is_some_and(|d| d.len() == 1)) else {
+    // A one-character delimiter is escaped as `\"`, a heredoc delimiter as `\"""`.
+    let Some(delimiter) = delimiter.filter(|d| d.len() == 1 || *d == "\"\"\"" || *d == "'''") else {
         return text.to_string();
     };
     let mut out = String::with_capacity(text.len());
-    let mut chars = text.chars();
-    while let Some(c) = chars.next() {
+    let mut rest = text;
+    while let Some(c) = rest.chars().next() {
         if c != '\\' {
             out.push(c);
+            rest = &rest[c.len_utf8()..];
             continue;
         }
-        match chars.next() {
-            Some(next) if next == quote => out.push(next),
-            Some(next) => {
-                out.push('\\');
-                out.push(next);
-            }
-            None => out.push('\\'),
+        let after = &rest[1..];
+        if let Some(tail) = after.strip_prefix(delimiter) {
+            out.push_str(delimiter);
+            rest = tail;
+            continue;
+        }
+        // Any other escape is kept as written, together with the character it escapes.
+        out.push('\\');
+        rest = after;
+        if let Some(next) = rest.chars().next() {
+            out.push(next);
+            rest = &rest[next.len_utf8()..];
         }
     }
     out
@@ -1105,6 +1112,8 @@ mod tests {
         assert_eq!(unescape_delimiter("a\\\"b\\n\\\\", Some("\"")), "a\"b\\n\\\\");
         assert_eq!(unescape_delimiter("\\'x", Some("'")), "'x");
         assert_eq!(unescape_delimiter("\\\"", None), "\\\"");
+        assert_eq!(unescape_delimiter("bar \\\"\"\"\n", Some("\"\"\"")), "bar \"\"\"\n");
+        assert_eq!(unescape_delimiter("\\\\\"\"\"", Some("\"\"\"")), "\\\\\"\"\"");
     }
 
     #[test]
