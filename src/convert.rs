@@ -288,13 +288,27 @@ fn build(ast: &Ast) -> Res<Q> {
         Ast::Sigil { meta: m, name, parts, modifiers } => {
             let outer = meta(vec![delimiter(m), at(m.pos)]);
             let inner = meta(vec![indentation(m), at(m.pos)]);
-            let body = if parts.is_empty() { Vec::new() } else { string_parts(parts, false)? };
-            let mods = modifiers.chars().map(|c| Q::Integer((c as u32).to_string())).collect();
-            Q::node(
-                &format!("sigil_{name}"),
-                outer,
-                vec![Q::node("<<>>", inner, body), Q::List(mods)],
-            )
+            // The escaped closing delimiter is the plain character, as in strings. Heredoc sigils
+            // keep their escapes.
+            let closing = match m.delimiter.as_deref() {
+                Some("(") => Some(")"),
+                Some("[") => Some("]"),
+                Some("{") => Some("}"),
+                Some("<") => Some(">"),
+                other => other,
+            };
+            let heredoc = matches!(closing, Some("\"\"\"") | Some("'''"));
+            let parts: Vec<StrPart> = parts
+                .iter()
+                .map(|part| match part {
+                    StrPart::Text(text) if !heredoc => StrPart::Text(unescape_delimiter(text, closing)),
+                    other => other.clone(),
+                })
+                .collect();
+            let body = if parts.is_empty() { Vec::new() } else { string_parts(&parts, false)? };
+            // The modifiers are a charlist, or the empty list when there are none.
+            let mods = if modifiers.is_empty() { Q::List(Vec::new()) } else { Q::Charlist(modifiers.clone()) };
+            Q::node(&format!("sigil_{name}"), outer, vec![Q::node("<<>>", inner, body), mods])
         }
 
         Ast::List { meta: m, items } => {
@@ -1078,6 +1092,15 @@ mod tests {
         assert_eq!(unescape_delimiter("a\\\"b\\n\\\\", Some("\"")), "a\"b\\n\\\\");
         assert_eq!(unescape_delimiter("\\'x", Some("'")), "'x");
         assert_eq!(unescape_delimiter("\\\"", None), "\\\"");
+    }
+
+    #[test]
+    fn sigil_modifiers_are_a_charlist_or_an_empty_list() {
+        let Q::Node { form, args: Args::List(args), .. } = conv("~w(a)s") else { panic!("not a sigil") };
+        assert_eq!(form.atom_name(), Some("sigil_w"));
+        assert_eq!(args[1], Q::Charlist("s".into()));
+        let Q::Node { args: Args::List(args), .. } = conv("~w(a)") else { panic!("not a sigil") };
+        assert_eq!(args[1], Q::List(Vec::new()));
     }
 
     #[test]
