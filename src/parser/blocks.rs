@@ -97,7 +97,8 @@ impl Parser {
             let paren_open = self.bump().expect("open paren");
             let (args, paren_close) = self.clause_parens(&paren_open)?;
             let parens_meta = super::with_closing(&paren_open, &paren_close);
-            let many = args.len() != 1;
+            // `stab_parens_many`: several arguments, or a lone keyword list, take the parens on the arrow.
+            let many = args.len() != 1 || matches!(args.first(), Some(Q::List(_)));
             let args = if many { args } else { vec![build_block(args, parens_meta.clone(), true)] };
             let (left, arrow) = match self.peek_tok().cloned() {
                 Some(Tok::Op(OpKind::WhenOp, _)) => {
@@ -168,6 +169,8 @@ impl Parser {
             match &tok.tok {
                 Tok::Punct(p) if p == "(" || p == "[" || p == "{" || p == "<<" || p == "%{}" || p == "%" => depth += 1,
                 Tok::ParenIdentifier(_) | Tok::BracketIdentifier(_) => depth += 1,
+                // `stab_parens_many` holds arguments only: an arrow inside the group makes it a clause list.
+                Tok::Op(OpKind::StabOp, _) if depth == 1 => return false,
                 Tok::Punct(p) if p == ")" || p == "]" || p == "}" || p == ">>" => {
                     depth -= 1;
                     if depth == 0 {
@@ -183,12 +186,16 @@ impl Parser {
     /// `( args )` of a clause: the arguments and the closing token.
     fn clause_parens(&mut self, open: &Token) -> Res<(Vec<Q>, Token)> {
         let mut args = Vec::new();
+        // `open_paren` and `close_paren` may each have a newline inside them.
+        self.eat_eol();
         if let Some(close) = self.eat_close_paren() {
             return Ok((args, close));
         }
         loop {
+            self.eat_eol();
             if self.at_kw() {
-                args.push(Q::List(self.kw_list(Cx::CONTAINER)?));
+                // `call_args_no_parens_kw_expr`: a keyword value may be a call without parentheses.
+                args.push(Q::List(self.kw_list(Cx::ARG_FIRST)?));
             } else {
                 args.push(self.expr(0, Cx::CONTAINER)?.q);
             }
@@ -196,6 +203,7 @@ impl Parser {
                 break;
             }
         }
+        self.eat_eol();
         let close = self.expect_punct(")")?;
         let _ = open;
         Ok((args, close))
@@ -271,8 +279,11 @@ impl Parser {
 
     /// `fn ... end`: an anonymous function of clauses.
     pub fn fn_expr(&mut self) -> Res<Q> {
-        let fn_tok = self.expect_punct("fn")?;
-        let fn_tok = self.with_eol(fn_tok);
+        let mut fn_tok = self.expect_punct("fn")?;
+        // `fn_eoe -> 'fn' eoe`: a separator after `fn` is recorded as its newlines.
+        if let Some(eoe) = self.eat_eoe() {
+            fn_tok.meta.newlines = eoe.meta.newlines;
+        }
         let items = self.stab_items()?;
         let end = self.expect_punct("end")?;
         if !matches!(items.first(), Some(Item::Arrow { .. })) {
@@ -301,3 +312,33 @@ fn unwrap_when(mut args: Vec<Q>) -> Vec<Q> {
     args
 }
 
+
+#[cfg(test)]
+mod tests {
+    use super::super::{one, sexp};
+    use crate::quoted::Q;
+
+    #[test]
+    fn a_newline_inside_clause_parens_is_allowed() {
+        assert!(super::super::parse("fn (\n) -> 1 end").is_ok());
+    }
+
+    #[test]
+    fn a_separator_after_fn_is_allowed_before_the_clauses() {
+        assert!(super::super::parse("fn;\n-> 1 end").is_ok());
+    }
+
+    #[test]
+    fn a_lone_keyword_head_takes_the_parens_on_its_arrow() {
+        let Q::Node { args: crate::quoted::Args::List(items), .. } = one("fn (k: f a, b) -> 1 end") else {
+            panic!("expected fn")
+        };
+        let Q::Node { meta, .. } = &items[0] else { panic!("expected a clause") };
+        assert!(meta.get("parens").is_some());
+    }
+
+    #[test]
+    fn a_group_holding_an_arrow_is_an_expression_not_a_clause_head() {
+        assert_eq!(sexp(&one("((a, b -> 1) -> 2)")), "(__block__ [(-> [(__block__ [(-> [a b] (__block__ 1))])] (__block__ 2))])");
+    }
+}
