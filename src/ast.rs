@@ -966,12 +966,23 @@ impl<'a> Conv<'a> {
         let mut items = Vec::new();
         for c in content(n) {
             match c.kind() {
-                "struct" => name = Some(Box::new(self.expr(c)?)),
+                "struct" => name = Some(Box::new(self.struct_name(c)?)),
                 "map_content" => items = self.map_items(c)?,
                 other => return Err(format!("unexpected `{other}` in map")),
             }
         }
         Ok(Ast::Map { meta, name, items })
+    }
+
+    /// The name of a struct. A name `recover` rewrote is parsed again from its original text, placed
+    /// at its original line and column so that its positions are the source's.
+    fn struct_name(&self, n: Node) -> Result<Ast, String> {
+        let Some(original) = self.swapped(n.start_byte()) else {
+            return self.expr(n);
+        };
+        let at = self.pos(n.start_byte());
+        let padded = format!("{}{}{}", "\n".repeat(at.line as usize - 1), " ".repeat(at.column as usize - 1), original);
+        parse(&padded).map(|(ast, _)| ast)
     }
 
     /// Entries of a map: keyword pairs, `key => value` associations, and for `%{m | ...}` one
@@ -1332,6 +1343,12 @@ mod tests {
     }
 
     // Recovered constructs
+    #[test]
+    fn struct_names_that_are_not_aliases_are_formatted_as_written() {
+        assert_eq!(crate::format::format_string("x = %1{}\n", 98).unwrap(), "x = %1{}");
+        assert_eq!(crate::format::format_string("x = %(\n  a\n  b\n){}\n", 98).unwrap(), "x = %(\n  a\n  b\n){}");
+    }
+
 
     #[test]
     fn double_slash_after_an_operator_is_the_division_of_a_variable() {

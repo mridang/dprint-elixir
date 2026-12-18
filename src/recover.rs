@@ -25,7 +25,7 @@ use tree_sitter::{Node, Tree};
 pub type Swaps = BTreeMap<usize, String>;
 
 /// One rewrite: the offset, the original text and its replacement of the same length.
-type Edit = (usize, &'static str, &'static str);
+type Edit = (usize, String, String);
 
 /// Rewrites `src` so that it parses, and returns the rewritten source with the original text of each
 /// span it replaced. `None` when no construct is recognised.
@@ -46,7 +46,7 @@ pub fn recover(src: &str, tree: &Tree) -> Option<(String, Swaps)> {
             continue;
         }
         bytes[pos..pos + original.len()].copy_from_slice(replacement.as_bytes());
-        swaps.insert(pos, original.to_string());
+        swaps.insert(pos, original);
     }
     if swaps.is_empty() {
         return None;
@@ -65,19 +65,19 @@ fn collect(n: Node, src: &str, edits: &mut Vec<Edit>) {
             });
             if let (true, Some(op)) = (left_is_name, n.child_by_field_name("operator")) {
                 if src.as_bytes().get(op.end_byte()) == Some(&b'(') {
-                    edits.push((op.start_byte(), ".", "_"));
+                    edits.push((op.start_byte(), ".".to_string(), "_".to_string()));
                 }
             }
         }
         // `//` as a unary operator after another operator, which the grammar leaves in an error.
         "ERROR" if &src[n.byte_range()] == "//" => {
-            edits.push((n.start_byte(), "//", "+ "));
+            edits.push((n.start_byte(), "//".to_string(), "+ ".to_string()));
         }
         // `@` as a bare name before an operator: the `@` just before the operator in the error.
         "operator_identifier" if parent_is_error => {
             if let Some(at) = src[..n.start_byte()].trim_end_matches([' ', '\t']).len().checked_sub(1) {
                 if src.as_bytes()[at] == b'@' {
-                    edits.push((at, "@", "a"));
+                    edits.push((at, "@".to_string(), "a".to_string()));
                 }
             }
         }
@@ -99,7 +99,22 @@ fn collect(n: Node, src: &str, edits: &mut Vec<Edit>) {
             if let Some(op) = n.child_by_field_name("operator") {
                 let after = src.as_bytes().get(op.end_byte());
                 if &src[op.byte_range()] == "in" && after.is_some_and(|b| b.is_ascii_alphanumeric() || *b == b'_') {
-                    edits.push((op.start_byte(), "in", "__"));
+                    edits.push((op.start_byte(), "in".to_string(), "__".to_string()));
+                }
+            }
+        }
+        // `%name{}` whose name is not a plain alias or variable, as `%1{}` or `%(a){}`: the name is
+        // written as aliases, with its line breaks moved before the brace (which the grammar accepts
+        // there), and read back by `ast`, which parses the original text as an expression.
+        "map" if n.has_error() => {
+            if let Some((start, end)) = struct_name_span(n) {
+                let text = &src[start..end];
+                let name_len = text.bytes().filter(|b| !b.is_ascii_whitespace()).count();
+                if name_len > 0 && !text.contains('#') {
+                    let breaks = text.bytes().filter(|b| *b == b'\n').count();
+                    let spaces = text.len() - name_len - breaks;
+                    let replacement = format!("{}{}{}", "A".repeat(name_len), " ".repeat(spaces), "\n".repeat(breaks));
+                    edits.push((start, text.to_string(), replacement));
                 }
             }
         }
@@ -107,8 +122,8 @@ fn collect(n: Node, src: &str, edits: &mut Vec<Edit>) {
         "access_call" if n.has_error() => {
             let kids = children(n);
             if let (Some(open), Some(close)) = (kids.iter().find(|c| c.kind() == "["), kids.iter().rev().find(|c| c.kind() == "]")) {
-                edits.push((open.start_byte(), "[", "("));
-                edits.push((close.start_byte(), "]", ")"));
+                edits.push((open.start_byte(), "[".to_string(), "(".to_string()));
+                edits.push((close.start_byte(), "]".to_string(), ")".to_string()));
             }
         }
         _ => {}
@@ -125,9 +140,17 @@ fn backslash_pairs(src: &str, start: usize, end: usize, edits: &mut Vec<Edit>) {
     let Some(body) = src.get(start..end.max(start)) else { return };
     let mut i = 0;
     while let Some(found) = body[i..].find("\\\\") {
-        edits.push((start + i + found, "\\\\", "aa"));
+        edits.push((start + i + found, "\\\\".to_string(), "aa".to_string()));
         i += found + 2;
     }
+}
+
+/// The bytes between the `%` and the `{` of a map or struct, when both are present.
+fn struct_name_span(n: Node) -> Option<(usize, usize)> {
+    let kids = children(n);
+    let percent = kids.iter().find(|c| c.kind() == "%")?;
+    let brace = kids.iter().find(|c| c.kind() == "{")?;
+    (percent.end_byte() <= brace.start_byte()).then_some((percent.end_byte(), brace.start_byte()))
 }
 
 fn children<'t>(n: Node<'t>) -> Vec<Node<'t>> {
@@ -164,6 +187,12 @@ mod tests {
     #[test]
     fn brackets_of_an_access_with_keywords_are_rewritten_to_parens() {
         assert_eq!(rewritten("expr[foo: bar]").as_deref(), Some("expr(foo: bar)"));
+    }
+
+    #[test]
+    fn struct_name_that_is_not_an_alias_is_rewritten_to_aliases() {
+        assert_eq!(rewritten("x = %1{}").as_deref(), Some("x = %A{}"));
+        assert_eq!(rewritten("x = %(\n  a\n){}").as_deref(), Some("x = %AAA  \n\n{}"));
     }
 
     #[test]
