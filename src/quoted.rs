@@ -10,6 +10,7 @@ use crate::ast::Comment;
 /// A metadata value. Keyword lists nested in metadata (such as `:closing`) are `Kw`.
 #[derive(Debug, Clone, PartialEq)]
 pub enum MetaValue {
+    Nil,
     Int(i64),
     Bool(bool),
     Atom(String),

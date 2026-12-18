@@ -15,6 +15,7 @@ pub mod ast;
 pub mod convert;
 pub mod format;
 pub mod formatter;
+pub mod parser;
 pub mod quoted;
 pub mod recover;
 pub mod tokenizer;
