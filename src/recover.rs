@@ -41,8 +41,15 @@ pub fn recover(src: &str, tree: &Tree) -> Option<(String, Swaps)> {
     let mut swaps = Swaps::new();
     for (pos, original, replacement) in edits {
         debug_assert_eq!(original.len(), replacement.len());
+        // A zero-width node the grammar inserted (a missing `]`, say) has no text to rewrite.
+        if bytes.get(pos..pos + original.len()) != Some(original.as_bytes()) {
+            continue;
+        }
         bytes[pos..pos + original.len()].copy_from_slice(replacement.as_bytes());
         swaps.insert(pos, original.to_string());
+    }
+    if swaps.is_empty() {
+        return None;
     }
     Some((String::from_utf8(bytes).ok()?, swaps))
 }
