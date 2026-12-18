@@ -394,36 +394,65 @@ enum Entry<'a> {
     Tail(bool),
 }
 
-/// Output of the layout engine. A collapse node splits the output so that
-/// the collapse of the following output sees the same chunks as in Elixir.
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum Iodata {
-    Bin(String),
-    List(Vec<Iodata>),
+/// Output of the layout engine. A collapse node is kept as a marker until the
+/// whole output is known: the output after it is collapsed, as Elixir's
+/// recursive `format/7` does, but without recursing once per collapse.
+enum Chunk {
+    Text(String),
+    Collapse(usize, usize),
 }
 
 /// Formats a document for the given width, as `format/2` does in Elixir.
 pub fn format(doc: &Doc, width: Width) -> String {
     let mut stack = vec![Entry::Item(0, Mode::Flat, doc)];
-    let io = format_stack(width, 0, &mut stack, String::new());
-    let mut out = String::new();
-    flatten(&io, &mut out);
-    out
+    let mut chunks = Vec::new();
+    format_stack(width, 0, &mut stack, &mut chunks, String::new());
+    resolve(chunks)
 }
 
-fn flatten(io: &Iodata, out: &mut String) {
-    match io {
-        Iodata::Bin(s) => out.push_str(s),
-        Iodata::List(items) => items.iter().for_each(|item| flatten(item, out)),
+/// Applies every collapse, innermost (last in the output) first. A collapse removes the
+/// newlines and indentation that open the output after it, then emits the newlines it kept.
+fn resolve(chunks: Vec<Chunk>) -> String {
+    let mut rev: Vec<Chunk> = Vec::with_capacity(chunks.len());
+    for chunk in chunks.into_iter().rev() {
+        match chunk {
+            Chunk::Text(s) => rev.push(Chunk::Text(s)),
+            Chunk::Collapse(max, i) => {
+                let mut count = 0;
+                for later in rev.iter_mut().rev() {
+                    match later {
+                        Chunk::Text(s) => {
+                            while s.starts_with('\n') {
+                                *s = s[1..].trim_start_matches(' ').to_string();
+                                count += 1;
+                            }
+                            if !s.is_empty() {
+                                break;
+                            }
+                        }
+                        Chunk::Collapse(..) => break,
+                    }
+                }
+                rev.push(Chunk::Text(spaces(i)));
+                rev.push(Chunk::Text(newlines(max.min(count))));
+            }
+        }
     }
+    rev.iter().rev().fold(String::new(), |mut out, chunk| {
+        if let Chunk::Text(s) = chunk {
+            out.push_str(s);
+        }
+        out
+    })
 }
 
 fn format_stack<'a>(
     mut w: Width,
     mut k: usize,
     stack: &mut Vec<Entry<'a>>,
+    out: &mut Vec<Chunk>,
     mut acc: String,
-) -> Iodata {
+) {
     while let Some(entry) = stack.pop() {
         let (mut i, mut m, mut doc) = match entry {
             Entry::GroupOver | Entry::Tail(_) => continue,
@@ -463,12 +492,12 @@ fn format_stack<'a>(
                 }
                 Doc::Force(x) | Doc::Fits(x, _) => doc = &**x,
                 Doc::Collapse(max) => {
-                    // The rest of the document is rendered at column `i`, and
-                    // its output is collapsed, as in the Elixir implementation.
-                    let rest = format_stack(w, i, stack, String::new());
-                    let mut out = vec![Iodata::Bin(acc)];
-                    out.extend(collapse(into_list(rest), *max, i));
-                    return Iodata::List(out);
+                    // The rest of the document is rendered at column `i`, and its
+                    // output is collapsed, as in the Elixir implementation.
+                    out.push(Chunk::Text(std::mem::take(&mut acc)));
+                    out.push(Chunk::Collapse(*max, i));
+                    k = i;
+                    break;
                 }
                 Doc::Break(s, BreakKind::Flex) => {
                     k += s.len();
@@ -531,7 +560,7 @@ fn format_stack<'a>(
             }
         }
     }
-    Iodata::Bin(acc)
+    out.push(Chunk::Text(acc));
 }
 
 /// Decides whether the document fits the remaining width. The `first`
@@ -637,37 +666,6 @@ fn fits<'a>(
                 cur = Some((i, m, &**x));
             }
         }
-    }
-}
-
-fn collapse(list: Vec<Iodata>, max: usize, i: usize) -> Vec<Iodata> {
-    let mut count = 0;
-    let mut items = VecDeque::from(list);
-    loop {
-        match items.front_mut() {
-            Some(Iodata::Bin(s)) if s.starts_with('\n') => {
-                let rest = s[1..].trim_start_matches(' ').to_string();
-                *s = rest;
-                count += 1;
-            }
-            Some(Iodata::Bin(s)) if s.is_empty() => {
-                items.pop_front();
-            }
-            _ => break,
-        }
-    }
-    let mut out = vec![
-        Iodata::Bin(newlines(max.min(count))),
-        Iodata::Bin(spaces(i)),
-    ];
-    out.extend(items);
-    out
-}
-
-fn into_list(io: Iodata) -> Vec<Iodata> {
-    match io {
-        Iodata::Bin(s) => vec![Iodata::Bin(s)],
-        Iodata::List(items) => items,
     }
 }
 
@@ -1072,5 +1070,19 @@ mod tests {
         let opts = ContainerOpts { separator: "!", ..ContainerOpts::default() };
         let doc = container_doc("[".into(), &items, None, "]".into(), Some(3), fun, opts);
         assert_eq!(format(&doc, Some(20)), "[1! 2! 3! ...]");
+    }
+}
+
+#[cfg(test)]
+mod collapse_depth_tests {
+    use super::*;
+
+    #[test]
+    fn collapse_over_many_statements_renders_each_statement() {
+        let statement = || concat_all(vec![string("x"), collapse_lines(2), line(), line(), line()]);
+        let doc = concat_all((0..5000).map(|_| statement()).collect());
+        let out = format(&group(doc), None);
+        assert_eq!(out.matches('x').count(), 5000);
+        assert!(!out.contains("\n\n\n"));
     }
 }
