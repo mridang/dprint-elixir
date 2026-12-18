@@ -400,8 +400,7 @@ impl Parser {
         let open = self.bump().expect("open paren");
         let open = self.with_eol(open);
         if let Some(close) = self.eat_close(")") {
-            let mut meta = Meta(vec![kv("parens", MetaValue::Kw(with_closing(&open, &close)))]);
-            meta.0.extend(token_meta(&open).0);
+            let meta = Meta(vec![kv("parens", MetaValue::Kw(with_closing(&open, &close)))]);
             return Ok(Q::node("__block__", meta, vec![]));
         }
         if self.eat_punct(";").is_some() {
@@ -456,5 +455,12 @@ mod tests {
     fn quoted_dot_name_records_its_delimiter() {
         let crate::quoted::Q::Node { meta, .. } = one("x.\"q\"") else { panic!("expected a call") };
         assert_eq!(meta.get("delimiter"), Some(&crate::quoted::MetaValue::Str("\"".into())));
+    }
+
+    #[test]
+    fn empty_parentheses_carry_only_their_parens_metadata() {
+        let crate::quoted::Q::Node { meta, .. } = one("()") else { panic!("expected a block") };
+        assert!(meta.get("line").is_none());
+        assert!(meta.get("parens").is_some());
     }
 }
