@@ -1,0 +1,5007 @@
+[
+ {
+  "file": "calls_test.exs",
+  "name": "does not apply to function calls",
+  "input": "foo(very_long_call(bar))",
+  "expected": "foo(\n  very_long_call(\n    bar\n  )\n)\n",
+  "width": 10
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "does not apply to function calls",
+  "input": "foo(\"very long string\")",
+  "expected": "foo(\n  \"very long string\"\n)\n",
+  "width": 10
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "does not apply to function calls",
+  "input": "foo(fn x -> y end)\n",
+  "expected": "foo(fn x -> y end)\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "does not apply to function calls",
+  "input": "foo(fn\n  a1 -> :ok\n  b2 -> :error\nend)\n",
+  "expected": "foo(fn\n  a1 -> :ok\n  b2 -> :error\nend)\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "does not apply to function calls",
+  "input": "foo(bar, fn\n  a1 -> :ok\n  b2 -> :error\nend)\n",
+  "expected": "foo(bar, fn\n  a1 -> :ok\n  b2 -> :error\nend)\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "does not apply to function calls",
+  "input": "foo(fn x ->\n  :really_long_atom\nend)\n",
+  "expected": "foo(fn x ->\n  :really_long_atom\nend)\n",
+  "width": 20
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "does not apply to function calls",
+  "input": "foo(bar, fn\n  a1 ->\n    :ok\n\n  b2 ->\n    :really_long_error\nend)\n",
+  "expected": "foo(bar, fn\n  a1 ->\n    :ok\n\n  b2 ->\n    :really_long_error\nend)\n",
+  "width": 20
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "does not apply to function calls",
+  "input": "foo(~c'''\nbar\n''')\n",
+  "expected": "foo(~c'''\nbar\n''')\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "does not apply to function calls",
+  "input": "foo(~S'''\nbar\n''')\n",
+  "expected": "foo(~S'''\nbar\n''')\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "does not apply to function calls",
+  "input": "foo(~S'''\nvery long line does trigger another break\n''')\n",
+  "expected": "foo(~S'''\nvery long line does trigger another break\n''')\n",
+  "width": 10
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "does not apply to function calls",
+  "input": "foo([1, 2, 3, 4])",
+  "expected": "foo([\n  1,\n  2,\n  3,\n  4\n])\n",
+  "width": 10
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "does not apply to function calls",
+  "input": "alias Foo.{\n        Bar, Baz\n      }\n",
+  "expected": "alias Foo.{\n  Bar,\n  Baz\n}\n",
+  "width": 20
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "does not apply to function calls",
+  "input": "foo(<<1, 2, 3, 4>>)",
+  "expected": "foo(\n  <<1, 2,\n    3, 4>>\n)\n",
+  "width": 10
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "does not apply to function calls",
+  "input": "foo(<<\n  # foo\n  1,\n  2,\n  3,\n  4>>)\n",
+  "expected": "foo(<<\n  # foo\n  1,\n  2,\n  3,\n  4\n>>)\n",
+  "width": 10
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "does not apply to function calls",
+  "input": "a(%{x: 1})",
+  "expected": "a(%{x: 1})",
+  "width": 10
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "does not apply to function calls",
+  "input": "ab(%{x: 1})",
+  "expected": "ab(%{\n  x: 1\n})",
+  "width": 10
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "foo( )",
+  "expected": "foo()",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "very_long_function_name()",
+  "expected": "very_long_function_name()",
+  "width": 10
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "(foo())",
+  "expected": "foo()",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "(unquote_splicing(123))",
+  "expected": "(unquote_splicing(123))",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "foo( :one ,:two,\n   :three)",
+  "expected": "foo(:one, :two, :three)",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "fun(x, y, z)\n",
+  "expected": "fun(\n  x,\n  y,\n  z\n)\n",
+  "width": 10
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "import(foo(abc, cde), :next)\n",
+  "expected": "import(\n  foo(abc, cde),\n  :next\n)\n",
+  "width": 20
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "foo(foo: 1, bar: 2)",
+  "expected": "foo(foo: 1, bar: 2)",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "foo(:hello, foo: 1, bar: 2)",
+  "expected": "foo(:hello, foo: 1, bar: 2)",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "foo(:hello, foo: 1, bar: 2)\n",
+  "expected": "foo(\n  :hello,\n  foo: 1,\n  bar: 2\n)\n",
+  "width": 10
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "foo(:hello, foo: 1,\n  bar: 2, baz: 3)\n",
+  "expected": "foo(:hello, foo: 1, bar: 2, baz: 3)\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "foo((a; b), c: d)",
+  "expected": "foo(\n  (\n    a\n    b\n  ),\n  c: d\n)\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "foo(fn -> a; b end, c: d)",
+  "expected": "foo(\n  fn ->\n    a\n    b\n  end,\n  c: d\n)\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "foo(bar(fn -> a; b end), c: d)",
+  "expected": "foo(\n  bar(fn ->\n    a\n    b\n  end),\n  c: d\n)\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "foo([:hello, :world, :foo], c: d)",
+  "expected": "foo(\n  [\n    :hello,\n    :world,\n    :foo\n  ],\n  c: d\n)\n",
+  "width": 20
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "foo([foo: 1, bar: 2])",
+  "expected": "foo(foo: 1, bar: 2)",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "foo(:arg, [foo: 1, bar: 2])",
+  "expected": "foo(:arg, foo: 1, bar: 2)",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "foo(:arg, [:elem, foo: 1, bar: 2])",
+  "expected": "foo(:arg, [:elem, foo: 1, bar: 2])",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "import :foo, :bar",
+  "expected": "import :foo, :bar",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "bar = if foo, do: bar, else: baz",
+  "expected": "bar = if foo, do: bar, else: baz",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "for :one,\n    :two,\n    :three,\n    fn ->\n      :ok\n    end\n",
+  "expected": "for :one,\n    :two,\n    :three,\n    fn ->\n      :ok\n    end\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "for :one, fn ->\n  :ok\nend\n",
+  "expected": "for :one, fn ->\n  :ok\nend\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "import :long_atom, :other_arg",
+  "expected": "import :long_atom,\n       :other_arg\n",
+  "width": 10
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "import foo(abc, cde), :next\n",
+  "expected": "import foo(\n         abc,\n         cde\n       ),\n       :next\n",
+  "width": 20
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "defstruct foo: 1,\n          bar: 2\n",
+  "expected": "defstruct foo: 1,\n          bar: 2\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "config :app,\n  foo: 1\n",
+  "expected": "config :app,\n  foo: 1\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "config :app,\n  foo: 1,\n  bar: 2\n",
+  "expected": "config :app,\n  foo: 1,\n  bar: 2\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "config :app, :key,\n  foo: 1,\n  bar: 2\n",
+  "expected": "config :app, :key,\n  foo: 1,\n  bar: 2\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "config :app,\n       :key,\n       foo: 1,\n       bar: 2\n",
+  "expected": "config :app,\n       :key,\n       foo: 1,\n       bar: 2\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "config :app, foo: 1,\n  bar: 2\n",
+  "expected": "config :app,\n  foo: 1,\n  bar: 2\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "import foo(abc, cde), opts: :next\n",
+  "expected": "import foo(\n         abc,\n         cde\n       ),\n       opts: :next\n",
+  "width": 20
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "import (a; b), opts: :next",
+  "expected": "import (\n         a\n         b\n       ),\n       opts: :next\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "import [:hello, :world], opts: :next",
+  "expected": "import [\n         :hello,\n         :world\n       ],\n       opts: :next\n",
+  "width": 20
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "def foo(bar)\n    when bar, do: :ok\n",
+  "expected": "def foo(bar)\n    when bar,\n    do: :ok\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "import :atom, opts: [foo: :bar]",
+  "expected": "import :atom, opts: [foo: :bar]",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "import :atom, opts: [foo: :bar]",
+  "expected": "import :atom,\n  opts: [foo: :bar]\n",
+  "width": 20
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "import :atom, really_long_key: [foo: :bar]",
+  "expected": "import :atom,\n  really_long_key: [\n    foo: :bar\n  ]\n",
+  "width": 20
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "import :foo,\n  one: two,\n  three: four,\n  five: [6, 7, 8, 9]\n",
+  "expected": "import :foo,\n  one: two,\n  three: four,\n  five: [6, 7, 8, 9]\n",
+  "width": 20
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "import :really_long_atom_but_no_breaks,\n       one: two,\n       three: four\n",
+  "expected": "import :really_long_atom_but_no_breaks,\n       one: two,\n       three: four\n",
+  "width": 20
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "with :really_long_atom1, :really_long_atom2, opts: [foo: :bar]",
+  "expected": "with :really_long_atom1,\n     :really_long_atom2,\n     opts: [\n       foo: :bar\n     ]\n",
+  "width": 20
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "foo bar",
+  "expected": "foo(bar)",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "foo(for 1, 2, 3)",
+  "expected": "foo(for 1, 2, 3)",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "foo(bar, for(1, 2, 3))",
+  "expected": "foo(bar, for(1, 2, 3))",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "assert for 1, 2, 3",
+  "expected": "assert for 1, 2, 3",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "assert foo, for(1, 2, 3)",
+  "expected": "assert foo, for(1, 2, 3)",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "assert for 1, 2, 3 do\n  :ok\nend\n",
+  "expected": "assert for 1, 2, 3 do\n  :ok\nend\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "assert foo, for(1, 2, 3) do\n  :ok\nend\n",
+  "expected": "assert foo, for(1, 2, 3) do\n  :ok\nend\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "assert for(1, 2, 3) do\n  :ok\nend\n",
+  "expected": "assert for(1, 2, 3) do\n  :ok\nend\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "assert (for 1, 2, 3 do\n          :ok\n        end)\n",
+  "expected": "assert (for 1, 2, 3 do\n          :ok\n        end)\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "unquote(call)()",
+  "expected": "unquote(call)()",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "unquote(call)(one, two)",
+  "expected": "unquote(call)(one, two)",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "unquote(call)() do\n  :ok\nend\n",
+  "expected": "unquote(call)() do\n  :ok\nend\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "unquote(call)(one, two) do\n  :ok\nend\n",
+  "expected": "unquote(call)(one, two) do\n  :ok\nend\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "foo(bar)(one, two, three)",
+  "expected": "foo(bar)(\n  one,\n  two,\n  three\n)\n",
+  "width": 10
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "foo(bar <- baz, is_bat(bar))",
+  "expected": "foo(bar <- baz, is_bat(bar))",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "for bar <- baz, is_bat(bar)",
+  "expected": "for bar <- baz, is_bat(bar)",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "foo(\n  bar <- baz,\n  is_bat(bar),\n  bat <- bar\n)\n",
+  "expected": "foo(\n  bar <- baz,\n  is_bat(bar),\n  bat <- bar\n)\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "for bar <- baz,\n    is_bat(bar),\n    bat <- bar\n",
+  "expected": "for bar <- baz,\n    is_bat(bar),\n    bat <- bar\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "for bar <- baz,\n    is_bat(bar),\n    bat <- bar do\n  :ok\nend\n",
+  "expected": "for bar <- baz,\n    is_bat(bar),\n    bat <- bar do\n  :ok\nend\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "for bar <- baz,\n    is_bat(bar),\n    bat <- bar,\n    into: %{}\n",
+  "expected": "for bar <- baz,\n    is_bat(bar),\n    bat <- bar,\n    into: %{}\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "call(\n  :hello,\n  :foo,\n  :bar\n)\n",
+  "expected": "call(\n  :hello,\n  :foo,\n  :bar\n)\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "call(\n  :hello,\n  :foo,\n  :bar\n) do\n  1 + 2\nend\n",
+  "expected": "call(\n  :hello,\n  :foo,\n  :bar\n) do\n  1 + 2\nend\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "call(foo, bar, baz\n)",
+  "expected": "call(foo, bar, baz)",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "call() do\n  1 + 2\nend\n",
+  "expected": "call do\n  1 + 2\nend\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "call(\n  %{\n    key: :value\n  }\n)\n",
+  "expected": "call(%{\n  key: :value\n})\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with no arguments",
+  "input": "Foo . Bar . baz",
+  "expected": "Foo.Bar.baz()",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with no arguments",
+  "input": ":erlang.\nget_stacktrace",
+  "expected": ":erlang.get_stacktrace()",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with no arguments",
+  "input": "@foo.bar",
+  "expected": "@foo.bar",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with no arguments",
+  "input": "@foo.bar()",
+  "expected": "@foo.bar()",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with no arguments",
+  "input": "(@foo).bar()",
+  "expected": "@foo.bar()",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with no arguments",
+  "input": "__MODULE__.start_link",
+  "expected": "__MODULE__.start_link()",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with no arguments",
+  "input": "Foo.bar.baz.bong",
+  "expected": "Foo.bar().baz.bong",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with no arguments",
+  "input": "(1 + 2).foo",
+  "expected": "(1 + 2).foo",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with no arguments",
+  "input": "(1 + 2).foo()",
+  "expected": "(1 + 2).foo()",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with no arguments",
+  "input": "Foo . Bar. baz(1, 2, 3)",
+  "expected": "Foo.Bar.baz(1, 2, 3)",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with no arguments",
+  "input": ":erlang.\nget(\n:some_key)",
+  "expected": ":erlang.get(:some_key)",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with no arguments",
+  "input": ":erlang.\nget(:some_key\n)",
+  "expected": ":erlang.get(:some_key)",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with no arguments",
+  "input": "@foo.bar(1, 2, 3)",
+  "expected": "@foo.bar(1, 2, 3)",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with no arguments",
+  "input": "__MODULE__.start_link(1, 2, 3)",
+  "expected": "__MODULE__.start_link(1, 2, 3)",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with no arguments",
+  "input": "foo.bar(1).baz(2, 3)",
+  "expected": "foo.bar(1).baz(2, 3)",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with no arguments",
+  "input": "MyModule.Foo.bar(:one, :two, :three)\n",
+  "expected": "MyModule.Foo.bar(\n  :one,\n  :two,\n  :three\n)\n",
+  "width": 20
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with no arguments",
+  "input": "My_function.foo().bar(2, 3).baz(4, 5)\n",
+  "expected": "My_function.foo().bar(\n  2,\n  3\n).baz(4, 5)\n",
+  "width": 20
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with no arguments",
+  "input": "Mod.func()",
+  "expected": "Mod.func()",
+  "width": 10
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with no arguments",
+  "input": "mod.foo(foo: 1, bar: 2)",
+  "expected": "mod.foo(foo: 1, bar: 2)",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with no arguments",
+  "input": "mod.foo(:hello, foo: 1, bar: 2)",
+  "expected": "mod.foo(:hello, foo: 1, bar: 2)",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with no arguments",
+  "input": "mod.really_long_function_name(\n  :hello,\n  foo: 1,\n  bar: 2\n)\n",
+  "expected": "mod.really_long_function_name(\n  :hello,\n  foo: 1,\n  bar: 2\n)\n",
+  "width": 10
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with no arguments",
+  "input": "really_long_module_name.foo(\n  :hello,\n  foo: 1,\n  bar: 2\n)\n",
+  "expected": "really_long_module_name.foo(\n  :hello,\n  foo: 1,\n  bar: 2\n)\n",
+  "width": 10
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with no arguments",
+  "input": "(fn -> :ok end).foo",
+  "expected": "(fn -> :ok end).foo",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with no arguments",
+  "input": "(if true do\n   :ok\n end).foo\n",
+  "expected": "(if true do\n   :ok\n end).foo\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with no arguments",
+  "input": "import (if true do\n          :ok\n        end).foo\n",
+  "expected": "import (if true do\n          :ok\n        end).foo\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with no arguments",
+  "input": "foo.bar(call)()",
+  "expected": "foo.bar(call)()",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with no arguments",
+  "input": "foo.bar(call)(one, two)",
+  "expected": "foo.bar(call)(one, two)",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with no arguments",
+  "input": "foo.bar(call)() do\nend\n",
+  "expected": "foo.bar(call)() do\nend\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with no arguments",
+  "input": "foo.bar(call)(one, two) do\n  :ok\nend\n",
+  "expected": "foo.bar(call)(one, two) do\n  :ok\nend\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with no arguments",
+  "input": "a.b(foo)(one, two, three)",
+  "expected": "a.b(foo)(\n  one,\n  two,\n  three\n)\n",
+  "width": 10
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with no arguments",
+  "input": "foo.bar",
+  "expected": "foo.bar",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with no arguments",
+  "input": "foo.bar()",
+  "expected": "foo.bar()",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with no arguments",
+  "input": "if var.field do\n  raise \"oops\"\nend\n",
+  "expected": "if var.field do\n  raise \"oops\"\nend\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with no arguments",
+  "input": "exception.opts[:foo]\n",
+  "expected": "exception.opts[:foo]\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with no arguments",
+  "input": "Remote.call(\n  :hello,\n  :foo,\n  :bar\n)\n",
+  "expected": "Remote.call(\n  :hello,\n  :foo,\n  :bar\n)\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with no arguments",
+  "input": "Remote.call(foo, bar, baz\n)",
+  "expected": "Remote.call(foo, bar, baz)",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with no arguments",
+  "input": "Remote.call(\n  :hello,\n  :foo,\n  fn -> :bar end\n)\n",
+  "expected": "Remote.call(\n  :hello,\n  :foo,\n  fn -> :bar end\n)\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "foo . ()",
+  "expected": "foo.()",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "(foo.()).().()",
+  "expected": "foo.().().()",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "@foo.()",
+  "expected": "@foo.()",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "(1 + 1).()",
+  "expected": "(1 + 1).()",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": ":foo.()",
+  "expected": ":foo.()",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "foo . (1, 2  ,  3 )",
+  "expected": "foo.(1, 2, 3)",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "foo . (1, 2 ).(3,4)",
+  "expected": "foo.(1, 2).(3, 4)",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "@foo.(:one, :two)",
+  "expected": "@foo.(:one, :two)",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "foo.(1 + 1).(hello)",
+  "expected": "foo.(1 + 1).(hello)",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "my_function.()",
+  "expected": "my_function.()",
+  "width": 10
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "my_function.(1, 2, 3)\n",
+  "expected": "my_function.(\n  1,\n  2,\n  3\n)\n",
+  "width": 10
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "my_function.(1, 2).f(3, 4).(5, 6)\n",
+  "expected": "my_function.(\n  1,\n  2\n).f(3, 4).(\n  5,\n  6\n)\n",
+  "width": 10
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "foo.(foo: 1, bar: 2)",
+  "expected": "foo.(foo: 1, bar: 2)",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "foo.(:hello, foo: 1, bar: 2)",
+  "expected": "foo.(:hello, foo: 1, bar: 2)",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "foo.(\n  :hello,\n  foo: 1,\n  bar: 2\n)\n",
+  "expected": "foo.(\n  :hello,\n  foo: 1,\n  bar: 2\n)\n",
+  "width": 10
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "(fn -> :ok end).()",
+  "expected": "(fn -> :ok end).()",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "(if true do\n   :ok\n end).()\n",
+  "expected": "(if true do\n   :ok\n end).()\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "import (if true do\n          :ok\n        end).()\n",
+  "expected": "import (if true do\n          :ok\n        end).()\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "call.(\n  :hello,\n  :foo,\n  :bar\n)\n",
+  "expected": "call.(\n  :hello,\n  :foo,\n  :bar\n)\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "call.(foo, bar, baz\n)",
+  "expected": "call.(foo, bar, baz)",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "callback.(conn, opts) do :ok end",
+  "expected": "callback.(conn, opts) do\n  :ok\nend\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "callback.() do\n  :ok\nend\n",
+  "expected": "callback.() do\n  :ok\nend\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "callback.(arg) do\n  :ok\nelse\n  :error\nend\n",
+  "expected": "callback.(arg) do\n  :ok\nelse\n  :error\nend\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "result =\n  callback.(arg) do\n    :ok\n  end\n",
+  "expected": "result =\n  callback.(arg) do\n    :ok\n  end\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with non-block keywords",
+  "input": "foo(do: nil)",
+  "expected": "foo(do: nil)",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with non-block keywords",
+  "input": "foo do\n  :do\nrescue\n  :rescue\ncatch\n  :catch\nelse\n  :else\nafter\n  :after\nend\n",
+  "expected": "foo do\n  :do\nrescue\n  :rescue\ncatch\n  :catch\nelse\n  :else\nafter\n  :after\nend\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with non-block keywords",
+  "input": "foo do\n  a1 -> a2\n  b1 -> b2\nrescue\n  a1 -> a2\n  b1 -> b2\ncatch\n  a1 -> a2\n  b1 -> b2\nelse\n  a1 -> a2\n  b1 -> b2\nafter\n  a1 -> a2\n  b1 -> b2\nend\n",
+  "expected": "foo do\n  a1 -> a2\n  b1 -> b2\nrescue\n  a1 -> a2\n  b1 -> b2\ncatch\n  a1 -> a2\n  b1 -> b2\nelse\n  a1 -> a2\n  b1 -> b2\nafter\n  a1 -> a2\n  b1 -> b2\nend\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with non-block keywords",
+  "input": "foo do\n  :ok\nend\n",
+  "expected": "foo do\n  :ok\nend\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with non-block keywords",
+  "input": "foo do\n  a1 ->\n    really_long_line\n\n  b1 ->\n    b2\nrescue\n  c1\ncatch\n  d1 -> d1\n  e1 -> e1\nelse\n  f2\nafter\n  g1 ->\n    really_long_line\n\n  h1 ->\n    h2\nend\n",
+  "expected": "foo do\n  a1 ->\n    really_long_line\n\n  b1 ->\n    b2\nrescue\n  c1\ncatch\n  d1 -> d1\n  e1 -> e1\nelse\n  f2\nafter\n  g1 ->\n    really_long_line\n\n  h1 ->\n    h2\nend\n",
+  "width": 20
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with non-block keywords",
+  "input": "foo bar, baz do\n  :ok\nend\n",
+  "expected": "foo bar, baz do\n  :ok\nend\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with non-block keywords",
+  "input": "foo bar do\n  a1 ->\n    really_long_line\n\n  b1 ->\n    b2\nrescue\n  c1\ncatch\n  d1 -> d1\n  e1 -> e1\nelse\n  f2\nafter\n  g1 ->\n    really_long_line\n\n  h1 ->\n    h2\nend\n",
+  "expected": "foo bar do\n  a1 ->\n    really_long_line\n\n  b1 ->\n    b2\nrescue\n  c1\ncatch\n  d1 -> d1\n  e1 -> e1\nelse\n  f2\nafter\n  g1 ->\n    really_long_line\n\n  h1 ->\n    h2\nend\n",
+  "width": 20
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with non-block keywords",
+  "input": "foo really,\n    long,\n    list,\n    of,\n    arguments do\n  a1 ->\n    really_long_line\n\n  b1 ->\n    b2\nrescue\n  c1\ncatch\n  d1 -> d1\n  e1 -> e1\nelse\n  f2\nafter\n  g1 ->\n    really_long_line\n\n  h1 ->\n    h2\nend\n",
+  "expected": "foo really,\n    long,\n    list,\n    of,\n    arguments do\n  a1 ->\n    really_long_line\n\n  b1 ->\n    b2\nrescue\n  c1\ncatch\n  d1 -> d1\n  e1 -> e1\nelse\n  f2\nafter\n  g1 ->\n    really_long_line\n\n  h1 ->\n    h2\nend\n",
+  "width": 20
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with non-block keywords",
+  "input": "foo do\nend\n",
+  "expected": "foo do\nend\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with non-block keywords",
+  "input": "foo do\nrescue\ncatch\nelse\nafter\nend\n",
+  "expected": "foo do\nrescue\ncatch\nelse\nafter\nend\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with non-block keywords",
+  "input": "foo (bar do :ok end)",
+  "expected": "foo(\n  bar do\n    :ok\n  end\n)\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with non-block keywords",
+  "input": "import (bar do :ok end)",
+  "expected": "import (bar do\n          :ok\n        end)\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with non-block keywords",
+  "input": "foo + bar do :ok end",
+  "expected": "foo +\n  bar do\n    :ok\n  end\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with non-block keywords",
+  "input": "fun foo + (bar do :ok end)",
+  "expected": "fun(\n  foo +\n    bar do\n      :ok\n    end\n)\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with non-block keywords",
+  "input": "if foo + (bar do :ok end) do :ok end",
+  "expected": "if foo +\n     (bar do\n        :ok\n      end) do\n  :ok\nend\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with non-block keywords",
+  "input": "if foo + (Bar.baz do :ok end) do :ok end",
+  "expected": "if foo +\n     (Bar.baz do\n        :ok\n      end) do\n  :ok\nend\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with non-block keywords",
+  "input": "receive do\n  :ok\nafter\n  0 -> 1\nafter\n  2 -> 3\nend\n",
+  "expected": "receive do\n  :ok\nafter\n  0 -> 1\nafter\n  2 -> 3\nend\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with non-block keywords",
+  "input": "case do\n  1 ->\n    :ok\n\n  2 ->\n    :ok\nend\n",
+  "expected": "case do\n  1 ->\n    :ok\n\n  2 ->\n    :ok\nend\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with non-block keywords",
+  "input": "case do\n  1 ->\n    :ok\n\n  2 ->\n    :ok\n\n  3 ->\n    :ok\nend\n",
+  "expected": "case do\n  1 ->\n    :ok\n\n  2 ->\n    :ok\n\n  3 ->\n    :ok\nend\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "foo . {}",
+  "expected": "foo.{}",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "foo.{bar,baz,bat,}",
+  "expected": "foo.{bar, baz, bat}",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "foo.{bar,baz,bat,}",
+  "expected": "foo.{\n  bar,\n  baz,\n  bat\n}\n",
+  "width": 10
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "really_long_expression.{bar,baz,bat,}",
+  "expected": "really_long_expression.{\n  bar,\n  baz,\n  bat\n}\n",
+  "width": 10
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "expr.{:hello, foo: bar, baz: bat}",
+  "expected": "expr.{:hello, foo: bar, baz: bat}",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "call.{\n  :hello,\n  :foo,\n  :bar\n}\n",
+  "expected": "call.{\n  :hello,\n  :foo,\n  :bar\n}\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "without arguments",
+  "input": "call.{foo, bar, baz\n}",
+  "expected": "call.{foo, bar, baz}",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with one argument",
+  "input": "foo[ bar ]",
+  "expected": "foo[bar]",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with one argument",
+  "input": "foo[really_long_argument()]",
+  "expected": "foo[\n  really_long_argument()\n]\n",
+  "width": 10
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with one argument",
+  "input": "really_long_expression[really_long_argument()]",
+  "expected": "really_long_expression[\n  really_long_argument()\n]\n",
+  "width": 10
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with one argument",
+  "input": "(if true do\n   false\n end)[key]\n",
+  "expected": "(if true do\n   false\n end)[key]\n",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with one argument",
+  "input": "expr[[]]",
+  "expected": "expr[[]]",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with one argument",
+  "input": "expr[foo: bar, baz: bat]",
+  "expected": "expr[foo: bar, baz: bat]",
+  "width": 98
+ },
+ {
+  "file": "calls_test.exs",
+  "name": "with one argument",
+  "input": "expr[[foo: bar, baz: bat]]",
+  "expected": "expr[[foo: bar, baz: bat]]",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "for empty documents",
+  "input": "# hello world",
+  "expected": "# hello world",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "for empty documents",
+  "input": "#oops",
+  "expected": "# oops",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "for empty documents",
+  "input": "##oops",
+  "expected": "## oops",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "for empty documents",
+  "input": "# ## oops",
+  "expected": "# ## oops",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "for empty documents",
+  "input": "#! /usr/bin/env elixir",
+  "expected": "#! /usr/bin/env elixir",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "for empty documents",
+  "input": "#!/usr/bin/env elixir",
+  "expected": "#!/usr/bin/env elixir",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "for empty documents",
+  "input": "#!",
+  "expected": "#!",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "for empty documents",
+  "input": "# before comment\n:hello\n",
+  "expected": "# before comment\n:hello\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "for empty documents",
+  "input": ":hello\n# after comment\n",
+  "expected": ":hello\n# after comment\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "for empty documents",
+  "input": "# before comment\n:hello\n# after comment\n",
+  "expected": "# before comment\n:hello\n# after comment\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "for empty documents",
+  "input": ":hello\n\n# before world\n:world\n",
+  "expected": ":hello\n\n# before world\n:world\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "for empty documents",
+  "input": "def hello do\n  :hello\n\n  # before world\n  :world\nend\n",
+  "expected": "def hello do\n  :hello\n\n  # before world\n  :world\nend\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "for empty documents",
+  "input": ":world\n\n# trailing comment after empty line\n",
+  "expected": ":world\n\n# trailing comment after empty line\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "for empty documents",
+  "input": "def hello do\n  :world\n\n  # trailing comment after empty line\nend\n",
+  "expected": "def hello do\n  :world\n\n  # trailing comment after empty line\nend\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "for empty documents",
+  "input": ":hello # this is hello\n:world # this is world\n",
+  "expected": "# this is hello\n:hello\n# this is world\n:world\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "for empty documents",
+  "input": "foo   # this is foo\n++ bar # this is bar\n++ baz # this is baz\n",
+  "expected": "# this is foo\nfoo ++\n  # this is bar\n  bar ++\n  # this is baz\n  baz\n",
+  "width": 10
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "for empty documents",
+  "input": ":hello\n\n:world # this is world\n",
+  "expected": ":hello\n\n# this is world\n:world\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "for empty documents",
+  "input": "def hello do\n  x = 1\n\n\n  y = 2 # this is y\n  x |> foo() # this is foo\n  bar(y) # this is bar\n\n  y # this is y again\nend\n",
+  "expected": "def hello do\n  x = 1\n\n  # this is y\n  y = 2\n  # this is foo\n  x |> foo()\n  # this is bar\n  bar(y)\n\n  # this is y again\n  y\nend\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "for empty documents",
+  "input": ":hello\n# before world\n\n:world # this is world\n",
+  "expected": ":hello\n# before world\n\n# this is world\n:world\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "for empty documents",
+  "input": "#\n:foo\n",
+  "expected": "#\n:foo\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "for empty documents",
+  "input": "# before comment\n# second line\n\n:hello\n\n# middle comment 1\n\n#\n\n# middle comment 2\n\n:world\n\n# after comment\n# second line\n",
+  "expected": "# before comment\n# second line\n\n:hello\n\n# middle comment 1\n\n#\n\n# middle comment 2\n\n:world\n\n# after comment\n# second line\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with comments around",
+  "input": "defmodule Sample do\n  # Comment 0\n  @moduledoc false\n  # Comment 1\n\n  # Comment 2\n  @attr1 1\n  # Comment 3\n\n  # Comment 4\n  @doc \"Doc\"\n  # Comment 5\n  @attr2 2\n  # Comment 6\n  def sample, do: :sample\nend\n",
+  "expected": "defmodule Sample do\n  # Comment 0\n  @moduledoc false\n  # Comment 1\n\n  # Comment 2\n  @attr1 1\n  # Comment 3\n\n  # Comment 4\n  @doc \"Doc\"\n  # Comment 5\n  @attr2 2\n  # Comment 6\n  def sample, do: :sample\nend\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with comments around",
+  "input": "@moduledoc false\n# Comment 1\n\n@attr 1\n",
+  "expected": "@moduledoc false\n# Comment 1\n\n@attr 1\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with comments around",
+  "input": "defmodule Sample do\n  @attr1 1 # Comment 1\n  @attr2 2 # Comment 2\n\n  @attr3 3 # Comment 3\nend\n",
+  "expected": "defmodule Sample do\n  # Comment 1\n  @attr1 1\n  # Comment 2\n  @attr2 2\n\n  # Comment 3\n  @attr3 3\nend\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with comments around",
+  "input": "defmodule Sample do\n\n  # Comment 0\n\n\n  @moduledoc false\n\n\n  # Comment 1\n\n\n  # Comment 2\n\n\n  @attr1 1\n\n\n  # Comment 3\n\n\n  # Comment 4\n\n\n  @doc \"Doc\"\n\n\n  # Comment 5\n\n\n  @attr2 2\n\n\n  # Comment 6\n\n\n  def sample, do: :sample\nend\n",
+  "expected": "defmodule Sample do\n  # Comment 0\n\n  @moduledoc false\n\n  # Comment 1\n\n  # Comment 2\n\n  @attr1 1\n\n  # Comment 3\n\n  # Comment 4\n\n  @doc \"Doc\"\n\n  # Comment 5\n\n  @attr2 2\n\n  # Comment 6\n\n  def sample, do: :sample\nend\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with one clause and no args",
+  "input": "fn\n  arg1 ->\n    body1\n\n  # arg2 ->\n  #   body 2\n\n  arg3 ->\n    body3\nend\n",
+  "expected": "fn\n  arg1 ->\n    body1\n\n  # arg2 ->\n  #   body 2\n\n  arg3 ->\n    body3\nend\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with one clause and no args",
+  "input": "Enum.reduce(list, acc, fn {a, b},\n                          # comment\n                          acc ->\n  acc\nend)\n",
+  "expected": "Enum.reduce(list, acc, fn\n  # comment\n  {a, b}, acc ->\n    acc\nend)\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with one clause and no args",
+  "input": "@type t :: (a,\n            # comment\n            b -> c)\n",
+  "expected": "@type t :: (\n        # comment\n        a, b -> c\n      )\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with one clause and no args",
+  "input": "@type t :: (a -> b\n              # comment\n            )\n",
+  "expected": "@type t :: (\n        a ->\n          b\n          # comment\n      )\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with one clause and no args",
+  "input": "@type t :: (-> b\n              # comment\n            )\n",
+  "expected": "@type t :: (\n        () ->\n          b\n          # comment\n      )\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with comment before, during and after uniform pipelines",
+  "input": "foo\n# |> bar\n# |> baz\n|> bat\n",
+  "expected": "foo\n# |> bar\n# |> baz\n|> bat\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with comment before, during and after uniform pipelines",
+  "input": "# before\nfoo    # this is foo\n|> bar # this is bar\n|> baz # this is baz\n# after\n",
+  "expected": "# before\n# this is foo\nfoo\n# this is bar\n|> bar\n# this is baz\n|> baz\n\n# after\n",
+  "width": 10
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with comment before, during and after uniform pipelines",
+  "input": "foo\n# |> bar\n# |> baz\n~> bat\n",
+  "expected": "foo\n# |> bar\n# |> baz\n~> bat\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with comment before, during and after uniform pipelines",
+  "input": "# before\nfoo    # this is foo\n~> bar # this is bar\n<~> baz # this is baz\n# after\n",
+  "expected": "# before\n# this is foo\nfoo\n# this is bar\n~> bar\n# this is baz\n<~> baz\n\n# after\n",
+  "width": 10
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with comment before, during and after uniform pipelines",
+  "input": "foo\n# | bar\n# | baz\n| bat\n",
+  "expected": "foo\n# | bar\n# | baz\n| bat\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with comment before, during and after uniform pipelines",
+  "input": "# before\nfoo    # this is foo\n| bar # this is bar\n| baz # this is baz\n# after\n",
+  "expected": "# before\n# this is foo\nfoo\n# this is bar\n| bar\n# this is baz\n| baz\n\n# after\n",
+  "width": 10
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with comment before, during and after uniform pipelines",
+  "input": "one\n# when two\n# when three\nwhen four\n     # | five\n     | six\n",
+  "expected": "one\n# when two\n# when three\nwhen four\n     # | five\n     | six\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with comment before, during and after uniform pipelines",
+  "input": "foo =\n  # comment on some\n  some +\n    # comment on other\n    other +\n    # comment on a * b\n    a * b /\n      (\n        # comment on c + d\n        c + d\n      )\n",
+  "expected": "foo =\n  # comment on some\n  some +\n    # comment on other\n    other +\n    # comment on a * b\n    a * b /\n      (\n        # comment on c + d\n        c + d\n      )\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with comment before, during and after uniform pipelines",
+  "input": "defguard is_confusing(char)\n         # BOM\n         when char == 0xFEFF\n         # Mathematical invisibles\n         when char in 0x2061..0x2064\n",
+  "expected": "defguard is_confusing(char)\n         # BOM\n         when char == 0xFEFF\n         # Mathematical invisibles\n         when char in 0x2061..0x2064\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with comment before, during and after uniform pipelines",
+  "input": "def empty?(list, tail, negatives, seen) do\n  tail = unfold(tail)\n  # Explain how the negative lists are handled:\n  # 1. Ignore negative lists that do not overlap.\n  # 2. Remove the matching part from the tail.\n  empty_seen?(list, seen) or empty_seen?(tail, seen) or\n    Enum.reduce_while(negatives, tail, fn negative, tail ->\n      difference(tail, negative)\n    end)\n    |> is_nil()\nend\n",
+  "expected": "def empty?(list, tail, negatives, seen) do\n  tail = unfold(tail)\n  # Explain how the negative lists are handled:\n  # 1. Ignore negative lists that do not overlap.\n  # 2. Remove the matching part from the tail.\n  empty_seen?(list, seen) or empty_seen?(tail, seen) or\n    Enum.reduce_while(negatives, tail, fn negative, tail ->\n      difference(tail, negative)\n    end)\n    |> is_nil()\nend\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with comment before, during and after uniform pipelines",
+  "input": "fun = fn ->\n  # Why this uses native time\n  System.system_time()\n  |> System.convert_time_unit(:native, :microsecond)\nend\n",
+  "expected": "fun = fn ->\n  # Why this uses native time\n  System.system_time()\n  |> System.convert_time_unit(:native, :microsecond)\nend\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with comment before, during and after uniform pipelines",
+  "input": "Keyword.put_new_lazy(opts, :seed, fn ->\n  # Native time has better precision\n  System.system_time()\n  |> System.convert_time_unit(:native, :microsecond)\nend)\n",
+  "expected": "Keyword.put_new_lazy(opts, :seed, fn ->\n  # Native time has better precision\n  System.system_time()\n  |> System.convert_time_unit(:native, :microsecond)\nend)\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with comment before, during and after uniform pipelines",
+  "input": "foo(\n  a + b\n  # comment\n)\n",
+  "expected": "foo(\n  a + b\n  # comment\n)\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with comment before, during and after uniform pipelines",
+  "input": "[\n  @foo\n  # comment\n]\n",
+  "expected": "[\n  @foo\n  # comment\n]\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with comment before, during and after uniform pipelines",
+  "input": "[\n  a | b\n  # comment\n]\n",
+  "expected": "[\n  a | b\n  # comment\n]\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with comment before, during and after uniform pipelines",
+  "input": "%{foo | bar: a + b\n  # comment\n}\n",
+  "expected": "%{\n  foo\n  | bar: a + b\n    # comment\n}\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with comment before, during and after uniform pipelines",
+  "input": "assert %{\n         status: 200\n       } = conn # check response\n",
+  "expected": "assert %{\n         status: 200\n       } =\n         # check response\n         conn\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with comment before, during and after uniform pipelines",
+  "input": "foo(\n  a\n) == bar(b) # comment\n",
+  "expected": "foo(a) ==\n  # comment\n  bar(b)\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with comment before, during and after uniform pipelines",
+  "input": "[\n  a\n] ++ b + c # comment\n",
+  "expected": "[\n  a\n] ++\n  (\n    # comment\n    b + c\n  )\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with comment before, during and after uniform pipelines",
+  "input": "foo(\n  # c\n  a ++ b\n)\n",
+  "expected": "foo(\n  # c\n  a ++ b\n)\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with comment before, during and after uniform pipelines",
+  "input": "foo(\n  # c\n  a <> b\n)\n",
+  "expected": "foo(\n  # c\n  a <> b\n)\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with comment before, during and after uniform pipelines",
+  "input": "y =\n  x |> f() |> g() # c\n\nz\n",
+  "expected": "y =\n  # c\n  x |> f() |> g()\n\nz\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with comment before, during and after uniform pipelines",
+  "input": "case x do\n  :a ->\n    y |> f() # c\n\n  _ ->\n    :ok\nend\n",
+  "expected": "case x do\n  :a ->\n    # c\n    y |> f()\n\n  _ ->\n    :ok\nend\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with comment before, during and after uniform pipelines",
+  "input": "@spec f() ::\n  {:ok, t} | :error # c\n\ndef f, do: :ok\n",
+  "expected": "@spec f() ::\n        # c\n        {:ok, t} | :error\n\ndef f, do: :ok\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with comment before, during and after uniform pipelines",
+  "input": "total =\n  (a - b) * 3 + # c\n    (e - f)\n",
+  "expected": "total =\n  # c\n  (a - b) * 3 +\n    (e - f)\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with comment before, during and after uniform pipelines",
+  "input": "(a -> b) |> (c -> d)",
+  "expected": "(a -> b) |> (c -> d)",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with comment before, during and after uniform pipelines",
+  "input": "(a -> b) when c: d",
+  "expected": "(a -> b) when c: d",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with comment before, during and after uniform pipelines",
+  "input": "(a -> b) when (c -> d)",
+  "expected": "(a -> b) when (c -> d)",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with comment outside before, during and after",
+  "input": "[\n  groups: [\n    String,\n    URI\n  ]\n\n  ## Automatically detected groups\n  # Deprecated: []\n]\n",
+  "expected": "[\n  groups: [\n    String,\n    URI\n  ]\n\n  ## Automatically detected groups\n  # Deprecated: []\n]\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with comment outside before, during and after",
+  "input": "[\n  groups_for_modules: [\n    Basics: [\n      String\n    ],\n    \"Code & Macros\": [\n      Code,\n      Macro\n    ]\n\n    ## Automatically detected groups\n    # Deprecated: []\n  ],\n  next: :value\n]\n",
+  "expected": "[\n  groups_for_modules: [\n    Basics: [\n      String\n    ],\n    \"Code & Macros\": [\n      Code,\n      Macro\n    ]\n\n    ## Automatically detected groups\n    # Deprecated: []\n  ],\n  next: :value\n]\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with comment outside before, during and after",
+  "input": "[\n  a, # c\n\n  d\n]\n",
+  "expected": "[\n  # c\n  a,\n  d\n]\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with comment outside before, during and after",
+  "input": "foo(\n  a, # c\n\n  d\n)\n",
+  "expected": "foo(\n  # c\n  a,\n  d\n)\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with comment outside before, during and after",
+  "input": "<<\n  # comment\n>>\n",
+  "expected": "<<\n  # comment\n>>\n",
+  "width": 98
+ },
+ {
+  "file": "comments_test.exs",
+  "name": "with comment outside before, during and after",
+  "input": "<<a::8, b::8,\n  # c\n  c::8>>\n",
+  "expected": "<<\n  a::8,\n  b::8,\n  # c\n  c::8\n>>\n",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "{ }",
+  "expected": "{}",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "{1,2}",
+  "expected": "{1, 2}",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "{1,2,3}",
+  "expected": "{1, 2, 3}",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "{1, 2, 3, 4}",
+  "expected": "{1, 2, 3,\n 4}\n",
+  "width": 10
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "{1,}",
+  "expected": "{1}",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "{1, 2, 3,}",
+  "expected": "{1, 2, 3}",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "{foo: 1, bar: 2}",
+  "expected": "{foo: 1, bar: 2}",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "{:hello, foo: 1, bar: 2}",
+  "expected": "{:hello, foo: 1, bar: 2}",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "{\n  :hello,\n  foo: 1,\n  bar: 2\n}\n",
+  "expected": "{\n  :hello,\n  foo: 1,\n  bar: 2\n}\n",
+  "width": 10
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "{\n  :hello,\n  :foo,\n  :bar\n}\n",
+  "expected": "{\n  :hello,\n  :foo,\n  :bar\n}\n",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "{foo, bar, baz\n}",
+  "expected": "{foo, bar, baz}",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "{\n  :hello,\n  :foo,\n  :bar,\n}\n",
+  "expected": "{\n  :hello,\n  :foo,\n  :bar\n}\n",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "empty",
+  "input": "[ ]",
+  "expected": "[]",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "empty",
+  "input": "[\n]",
+  "expected": "[]",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "empty",
+  "input": "[ 1 , 2,3, 4 ]",
+  "expected": "[1, 2, 3, 4]",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "empty",
+  "input": "[1,2,3|4]",
+  "expected": "[1, 2, 3 | 4]",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "empty",
+  "input": "[11, 22, 33, 44]\n",
+  "expected": "[\n  11,\n  22,\n  33,\n  44\n]\n",
+  "width": 10
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "empty",
+  "input": "[11, 22, 33 | 44]\n",
+  "expected": "[\n  11,\n  22,\n  33 | 44\n]\n",
+  "width": 10
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "empty",
+  "input": "[1, 2, 3 | 4]\n",
+  "expected": "[\n  1,\n  2,\n  3 | 4\n]\n",
+  "width": 10
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "empty",
+  "input": "[1, 2, 3 | really_long_expression()]\n",
+  "expected": "[\n  1,\n  2,\n  3\n  | really_long_expression()\n]\n",
+  "width": 10
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "empty",
+  "input": "[1,]",
+  "expected": "[1]",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "empty",
+  "input": "[1, 2, 3,]",
+  "expected": "[1, 2, 3]",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "empty",
+  "input": "[foo: 1, bar: 2]",
+  "expected": "[foo: 1, bar: 2]",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "empty",
+  "input": "[:hello, foo: 1, bar: 2]",
+  "expected": "[:hello, foo: 1, bar: 2]",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "empty",
+  "input": "[{:foo, 1}, {:bar, 2}]",
+  "expected": "[{:foo, 1}, {:bar, 2}]",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "empty",
+  "input": "[\n  foo: 1,\n  bar: 2\n]\n",
+  "expected": "[\n  foo: 1,\n  bar: 2\n]\n",
+  "width": 10
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "empty",
+  "input": "[\n  foooo: 1,\n  barrr: 2\n]\n",
+  "expected": "[\n  foooo:\n    1,\n  barrr: 2\n]\n",
+  "width": 10
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "empty",
+  "input": "[\n  :hello,\n  :foo,\n  :bar\n]\n",
+  "expected": "[\n  :hello,\n  :foo,\n  :bar\n]\n",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "empty",
+  "input": "[foo, bar, baz\n]",
+  "expected": "[foo, bar, baz]",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "empty",
+  "input": "[\n  :hello,\n  :foo,\n  :bar,\n]\n",
+  "expected": "[\n  :hello,\n  :foo,\n  :bar\n]\n",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "<< >>",
+  "expected": "<<>>",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "<<\n>>",
+  "expected": "<<>>",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "<<1,2,3>>",
+  "expected": "<<1, 2, 3>>",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "<< <<>> >>",
+  "expected": "<<(<<>>)>>",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "<< <<>> + <<>> >>",
+  "expected": "<<(<<>> + <<>>)>>",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "<< 1 + <<>> >>",
+  "expected": "<<(1 + <<>>)>>",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "<< <<>> + 1 >>",
+  "expected": "<<(<<>> + 1)>>",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "<< <<>>, <<>>, <<>> >>",
+  "expected": "<<(<<>>), <<>>, (<<>>)>>",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "<< <<>>::1, <<>>::2, <<>>::3 >>",
+  "expected": "<<(<<>>)::1, <<>>::2, <<>>::3>>",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "<< <<>>::<<>> >>",
+  "expected": "<<(<<>>)::(<<>>)>>",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "<< ~~~1::8 >>",
+  "expected": "<<(~~~1)::8>>",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "<< ~s[foo]::binary >>",
+  "expected": "<<(~s[foo])::binary>>",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "<< 1 :: 1 >>",
+  "expected": "<<1::1>>",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "<< 1 :: 2 + 3 >>",
+  "expected": "<<1::(2 + 3)>>",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "<< 1 :: 2 - integer >>",
+  "expected": "<<1::2-integer>>",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "<< 1 :: 2 - unit(3) >>",
+  "expected": "<<1::2-unit(3)>>",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "<< 1 :: 2 * 3 - unit(4) >>",
+  "expected": "<<1::2*3-unit(4)>>",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "<< 1 :: 2 - unit(3) - 4 / 5 >>",
+  "expected": "<<1::2-unit(3)-(4 / 5)>>",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "<<0 :: ( x - 1 ) * 5>>",
+  "expected": "<<0::(x-1)*5>>",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "<<0 :: 2 * 3 * 4>>",
+  "expected": "<<0::(2*3)*4>>",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "<< 0, 1 :: 1 <- x >>",
+  "expected": "<<0, 1::1 <- x>>",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "<< 0, 1 :: 2 + 3 <- x >>",
+  "expected": "<<0, 1::(2 + 3) <- x>>",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "<< 0, 1 :: 2 - integer <- x >>",
+  "expected": "<<0, 1::2-integer <- x>>",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "<< 0, 1 :: 2 - unit(3) <- x >>",
+  "expected": "<<0, 1::2-unit(3) <- x>>",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "<< 0, 1 :: 2 * 3 - unit(4) <- x >>",
+  "expected": "<<0, 1::2*3-unit(4) <- x>>",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "<< 0, 1 :: 2 - unit(3) - 4 / 5 <- x >>",
+  "expected": "<<0, 1::2-unit(3)-(4 / 5) <- x>>",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "<<(<<y>> <- <<x>>)>>",
+  "expected": "<<(<<y>> <- <<x>>)>>",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "<<(y <- <<x>>)>>",
+  "expected": "<<(y <- <<x>>)>>",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "<<(<<y>> <- x)>>",
+  "expected": "<<(<<y>> <- x)>>",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "<<foo::binary()>>",
+  "expected": "<<foo::binary()>>",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "<<foo::binary>>",
+  "expected": "<<foo::binary>>",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "<<foo::custom_type>>",
+  "expected": "<<foo::custom_type>>",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "<<foo::custom_type()>>",
+  "expected": "<<foo::custom_type()>>",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "<<x::binary()-(13 * 6)-custom>>",
+  "expected": "<<x::binary()-(13 * 6)-custom>>",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "<<0, 1::2-integer() <- x>>",
+  "expected": "<<0, 1::2-integer() <- x>>",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "<<1, 2, 3, 4>>",
+  "expected": "<<1, 2, 3,\n  4>>\n",
+  "width": 10
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "<<\n  :hello,\n  :foo,\n  :bar\n>>\n",
+  "expected": "<<\n  :hello,\n  :foo,\n  :bar\n>>\n",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "<<foo, bar, baz\n>>",
+  "expected": "<<foo, bar, baz>>",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "<<\n  :hello,\n  :foo,\n  :bar,\n>>\n",
+  "expected": "<<\n  :hello,\n  :foo,\n  :bar\n>>\n",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "%{ }",
+  "expected": "%{}",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "%{1 => 2,3 => 4}",
+  "expected": "%{1 => 2, 3 => 4}",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "%{1 => 2, 3 => 4}",
+  "expected": "%{\n  1 => 2,\n  3 => 4\n}\n",
+  "width": 10
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "%{\n  a(1, 2) => b,\n  c(3, 4) => d\n}\n",
+  "expected": "%{\n  a(1, 2) => b,\n  c(3, 4) => d\n}\n",
+  "width": 20
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "%{\n  a => fn x ->\n    y\n  end,\n  b => fn y ->\n    z\n  end\n}\n",
+  "expected": "%{\n  a => fn x ->\n    y\n  end,\n  b => fn y ->\n    z\n  end\n}\n",
+  "width": 20
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "%{\n  a =>\n    for(\n      y <- x,\n      z <- y,\n      do: 123\n    )\n}\n",
+  "expected": "%{\n  a =>\n    for(\n      y <- x,\n      z <- y,\n      do: 123\n    )\n}\n",
+  "width": 20
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "%{\n  a =>\n    for do\n      :ok\n    end\n}\n",
+  "expected": "%{\n  a =>\n    for do\n      :ok\n    end\n}\n",
+  "width": 10
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "%{1 => 2,}",
+  "expected": "%{1 => 2}",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "%{:foo => :bar, baz: :bat}",
+  "expected": "%{:foo => :bar, baz: :bat}",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "%{\n  :foo => :bar,\n  baz: :bat\n}\n",
+  "expected": "%{\n  :foo => :bar,\n  baz: :bat\n}\n",
+  "width": 20
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "%{:hello => 1, :world => 2}",
+  "expected": "%{:hello => 1, :world => 2}",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "%{:true => 1, :false => 2}",
+  "expected": "%{true => 1, false => 2}",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "%{\n  :hello => 1,\n  :foo => 2,\n  :bar => 3\n}\n",
+  "expected": "%{\n  :hello => 1,\n  :foo => 2,\n  :bar => 3\n}\n",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "%{foo: 1, bar: 2\n}",
+  "expected": "%{foo: 1, bar: 2}",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "%{\n  hello,\n  foo,\n  bar,\n}\n",
+  "expected": "%{\n  hello,\n  foo,\n  bar\n}\n",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "%{\n  hello:\n    {:ok, :world}\n}\n",
+  "expected": "%{\n  hello:\n    {:ok, :world}\n}\n",
+  "width": 20
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "%{\n  hello =>\n    {:ok, :world}\n}\n",
+  "expected": "%{\n  hello =>\n    {:ok, :world}\n}\n",
+  "width": 20
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "with arguments",
+  "input": "%{foo | 1 => 2,3 => 4}",
+  "expected": "%{foo | 1 => 2, 3 => 4}",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "with arguments",
+  "input": "%{foo | 1 => 2,}",
+  "expected": "%{foo | 1 => 2}",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "with arguments",
+  "input": "%{foo | :foo => :bar, baz: :bat}",
+  "expected": "%{foo | :foo => :bar, baz: :bat}",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "with arguments",
+  "input": "%{\n  foo\n  | :foo => :bar,\n    baz: :bat\n}\n",
+  "expected": "%{\n  foo\n  | :foo => :bar,\n    baz: :bat\n}\n",
+  "width": 20
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "with arguments",
+  "input": "%{\n  foo\n  | :hello => 1,\n    :foo => 2,\n    :bar => 3\n}\n",
+  "expected": "%{\n  foo\n  | :hello => 1,\n    :foo => 2,\n    :bar => 3\n}\n",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "with arguments",
+  "input": "%{foo && bar | baz: :bat}",
+  "expected": "%{(foo && bar) | baz: :bat}",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "with arguments",
+  "input": "%{@foo | baz: :bat}",
+  "expected": "%{@foo | baz: :bat}",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "%struct{ }",
+  "expected": "%struct{}",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "%struct{1 => 2,3 => 4}",
+  "expected": "%struct{1 => 2, 3 => 4}",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "%struct{1 => 2, 3 => 4}",
+  "expected": "%struct{\n  1 => 2,\n  3 => 4\n}\n",
+  "width": 10
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "%struct{1 => 2,}",
+  "expected": "%struct{1 => 2}",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "%struct{:foo => :bar, baz: :bat}",
+  "expected": "%struct{:foo => :bar, baz: :bat}",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "%struct{\n  :foo => :bar,\n  baz: :bat\n}\n",
+  "expected": "%struct{\n  :foo => :bar,\n  baz: :bat\n}\n",
+  "width": 20
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "without arguments",
+  "input": "%Foo{\n  :hello => 1,\n  :foo => 2,\n  :bar => 3\n}\n",
+  "expected": "%Foo{\n  :hello => 1,\n  :foo => 2,\n  :bar => 3\n}\n",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "with arguments",
+  "input": "%struct{foo | 1 => 2,3 => 4}",
+  "expected": "%struct{foo | 1 => 2, 3 => 4}",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "with arguments",
+  "input": "%struct{foo | 1 => 2,}",
+  "expected": "%struct{foo | 1 => 2}",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "with arguments",
+  "input": "%struct{foo | :foo => :bar, baz: :bat}",
+  "expected": "%struct{foo | :foo => :bar, baz: :bat}",
+  "width": 98
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "with arguments",
+  "input": "%struct{\n  foo\n  | :foo => :bar,\n    baz: :bat\n}\n",
+  "expected": "%struct{\n  foo\n  | :foo => :bar,\n    baz: :bat\n}\n",
+  "width": 20
+ },
+ {
+  "file": "containers_test.exs",
+  "name": "with arguments",
+  "input": "%Foo{\n  foo\n  | :hello => 1,\n    :foo => 2,\n    :bar => 3\n}\n",
+  "expected": "%Foo{\n  foo\n  | :hello => 1,\n    :foo => 2,\n    :bar => 3\n}\n",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "does not emit warnings",
+  "input": "fn -> end",
+  "expected": "fn -> nil end",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with nfc normalizations",
+  "input": "c\u0327",
+  "expected": "\u00e7",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with nfc normalizations",
+  "input": "\u00b5s",
+  "expected": "\u03bcs",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with atom-only parts",
+  "input": "Elixir",
+  "expected": "Elixir",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with atom-only parts",
+  "input": "Elixir.Foo",
+  "expected": "Elixir.Foo",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with atom-only parts",
+  "input": "Foo.Bar.Baz",
+  "expected": "Foo.Bar.Baz",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with atom-only parts",
+  "input": "Foo . Bar . Baz",
+  "expected": "Foo.Bar.Baz",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with atom-only parts",
+  "input": "__MODULE__.Foo.Bar",
+  "expected": "__MODULE__.Foo.Bar",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with atom-only parts",
+  "input": "+(Foo . Bar . Baz)",
+  "expected": "+Foo.Bar.Baz",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with atom-only parts",
+  "input": "(+Foo) . Bar . Baz",
+  "expected": "(+Foo).Bar.Baz",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with a single clause and no arguments",
+  "input": "fn  ->:ok  end",
+  "expected": "fn -> :ok end",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with a single clause and no arguments",
+  "input": "fn -> :foo end",
+  "expected": "fn ->\n  :foo\nend\n",
+  "width": 10
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with a single clause and no arguments",
+  "input": "fn () when node() == :nonode@nohost -> true end",
+  "expected": "fn () when node() == :nonode@nohost -> true end",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with a single clause and no arguments",
+  "input": "fn  x ,y-> x + y  end",
+  "expected": "fn x, y -> x + y end",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with a single clause and no arguments",
+  "input": "fn x -> foo(x) end",
+  "expected": "fn x ->\n  foo(x)\nend\n",
+  "width": 10
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with a single clause and no arguments",
+  "input": "fn one, two, three -> foo(x) end",
+  "expected": "fn one,\n   two,\n   three ->\n  foo(x)\nend\n",
+  "width": 10
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with a single clause and no arguments",
+  "input": "fn arg\n   when guard ->\n  :ok\nend\n",
+  "expected": "fn arg\n   when guard ->\n  :ok\nend\n",
+  "width": 10
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with a single clause and no arguments",
+  "input": "fn [] when is_integer(x) ->\n  x + 42\nend\n",
+  "expected": "fn [] when is_integer(x) ->\n  x + 42\nend\n",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with a single clause and no arguments",
+  "input": "fn (input: x) when is_integer(x) ->\n  x + 42\nend\n",
+  "expected": "fn [input: x] when is_integer(x) ->\n  x + 42\nend\n",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with a single clause and no arguments",
+  "input": "fn\n  hello -> world\nend\n",
+  "expected": "fn\n  hello -> world\nend\n",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with a single clause and no arguments",
+  "input": "SomeModule.long_function_name_that_approaches_max_columns(argument, acc, fn\n  %SomeStruct{key: key}, acc -> more_code(key, acc)\nend)\n",
+  "expected": "SomeModule.long_function_name_that_approaches_max_columns(argument, acc, fn\n  %SomeStruct{key: key}, acc -> more_code(key, acc)\nend)\n",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with a single clause and no arguments",
+  "input": "fn\n  1 -> :ok\n  2 -> :ok\nend\n",
+  "expected": "fn\n  1 -> :ok\n  2 -> :ok\nend\n",
+  "width": 10
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with a single clause and no arguments",
+  "input": "fn\n  1 ->\n    :ok\n\n  2 ->\n    :error\nend\n",
+  "expected": "fn\n  1 ->\n    :ok\n\n  2 ->\n    :error\nend\n",
+  "width": 10
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with a single clause and no arguments",
+  "input": "fn\n  arg11,\n  arg12 ->\n    body1\n\n  arg21,\n  arg22 ->\n    body2\nend\n",
+  "expected": "fn\n  arg11,\n  arg12 ->\n    body1\n\n  arg21,\n  arg22 ->\n    body2\nend\n",
+  "width": 10
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with a single clause and no arguments",
+  "input": "fn\n  arg11,\n  arg12 ->\n    body1\n\n  arg21,\n  arg22 ->\n    body2\n\n  arg31,\n  arg32 ->\n    body3\nend\n",
+  "expected": "fn\n  arg11,\n  arg12 ->\n    body1\n\n  arg21,\n  arg22 ->\n    body2\n\n  arg31,\n  arg32 ->\n    body3\nend\n",
+  "width": 10
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with a single clause and no arguments",
+  "input": "fn\n  () -> :ok1\n  () -> :ok2\nend\n",
+  "expected": "fn\n  () -> :ok1\n  () -> :ok2\nend\n",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with a single clause and no arguments",
+  "input": "fn\n  a1 when a + b -> :ok\n  b1 when c + d -> :ok\nend\n",
+  "expected": "fn\n  a1 when a + b -> :ok\n  b1 when c + d -> :ok\nend\n",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with a single clause and no arguments",
+  "input": "fn\n  a1, a2 when a + b -> :ok\n  b1, b2 when c + d -> :ok\nend\n",
+  "expected": "fn\n  a1, a2 when a + b -> :ok\n  b1, b2 when c + d -> :ok\nend\n",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with a single clause and no arguments",
+  "input": "fn\n  a1, a2 when a + b -> :ok\n  b1, b2 when c + d -> :ok\nend\n",
+  "expected": "fn\n  a1, a2\n  when a +\n         b ->\n    :ok\n\n  b1, b2\n  when c +\n         d ->\n    :ok\nend\n",
+  "width": 10
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with a single clause and no arguments",
+  "input": "fn -> @foo bar end",
+  "expected": "fn -> @foo bar end",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with a single clause and no arguments",
+  "input": "fn\n  1 ->\n    :ok\n\n  2 ->\n    :ok\nend\n",
+  "expected": "fn\n  1 ->\n    :ok\n\n  2 ->\n    :ok\nend\n",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with a single clause and no arguments",
+  "input": "fn\n  1 ->\n    :ok\n\n  2 ->\n    :ok\n\n  3 ->\n    :ok\nend\n",
+  "expected": "fn\n  1 ->\n    :ok\n\n  2 ->\n    :ok\n\n  3 ->\n    :ok\nend\n",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with a single clause and no arguments",
+  "input": "fn ab, cd ->\n  ab + cd\nend\n",
+  "expected": "fn ab,\n   cd ->\n  ab + cd\nend\n",
+  "width": 10
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with a single clause and no arguments",
+  "input": "fn\n  ab, cd ->\n    1\n  xy, zw ->\n    2\nend\n",
+  "expected": "fn\n  ab,\n  cd ->\n    1\n\n  xy,\n  zw ->\n    2\nend\n",
+  "width": 10
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with a single clause and no arguments",
+  "input": "(-> :ok)",
+  "expected": "(-> :ok)",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with a single clause and no arguments",
+  "input": "(->:ok)",
+  "expected": "(-> :ok)",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with a single clause and no arguments",
+  "input": "( -> :ok)",
+  "expected": "(-> :ok)",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with a single clause and no arguments",
+  "input": "(() -> :really_long_atom)",
+  "expected": "(-> :really_long_atom)",
+  "width": 10
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with a single clause and no arguments",
+  "input": "(() when node() == :nonode@nohost -> true)",
+  "expected": "(() when node() == :nonode@nohost -> true)",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with a single clause and no arguments",
+  "input": "( x ,y-> x + y  )",
+  "expected": "(x, y -> x + y)",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with a single clause and no arguments",
+  "input": "(x -> :really_long_atom)",
+  "expected": "(x ->\n   :really_long_atom)\n",
+  "width": 10
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with a single clause and no arguments",
+  "input": "(one, two, three -> foo(x))",
+  "expected": "(one,\n two,\n three ->\n   foo(x))\n",
+  "width": 10
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with a single clause and no arguments",
+  "input": "(\n  1 -> :ok\n  2 -> :ok\n)\n",
+  "expected": "(\n  1 -> :ok\n  2 -> :ok\n)\n",
+  "width": 10
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with a single clause and no arguments",
+  "input": "(\n  1 ->\n    :ok\n\n  2 ->\n    :error\n)\n",
+  "expected": "(\n  1 ->\n    :ok\n\n  2 ->\n    :error\n)\n",
+  "width": 10
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with a single clause and no arguments",
+  "input": "(\n  arg11,\n  arg12 ->\n    body1\n\n  arg21,\n  arg22 ->\n    body2\n)\n",
+  "expected": "(\n  arg11,\n  arg12 ->\n    body1\n\n  arg21,\n  arg22 ->\n    body2\n)\n",
+  "width": 10
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with a single clause and no arguments",
+  "input": "(\n  arg11,\n  arg12 ->\n    body1\n\n  arg21,\n  arg22 ->\n    body2\n\n  arg31,\n  arg32 ->\n    body2\n)\n",
+  "expected": "(\n  arg11,\n  arg12 ->\n    body1\n\n  arg21,\n  arg22 ->\n    body2\n\n  arg31,\n  arg32 ->\n    body2\n)\n",
+  "width": 10
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with a single clause and no arguments",
+  "input": "(\n  () -> :ok1\n  () -> :ok2\n)\n",
+  "expected": "(\n  () -> :ok1\n  () -> :ok2\n)\n",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with a single clause and no arguments",
+  "input": "(\n  1 ->\n    :ok\n\n  2 ->\n    :ok\n)\n",
+  "expected": "(\n  1 ->\n    :ok\n\n  2 ->\n    :ok\n)\n",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "with a single clause and no arguments",
+  "input": "(\n  1 ->\n    :ok\n\n  2 ->\n    :ok\n\n  3 ->\n    :ok\n)\n",
+  "expected": "(\n  1 ->\n    :ok\n\n  2 ->\n    :ok\n\n  3 ->\n    :ok\n)\n",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "empty",
+  "input": "(;)",
+  "expected": "",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "empty",
+  "input": "quote do: (;)",
+  "expected": "quote do: nil",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "empty",
+  "input": "quote do end",
+  "expected": "quote do\nend",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "empty",
+  "input": "quote do ; end",
+  "expected": "quote do\nend",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "empty",
+  "input": "foo = bar\nbaz = bat\n",
+  "expected": "foo = bar\nbaz = bat\n",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "empty",
+  "input": "foo =\n  bar(one)\n\nbaz =\n  bat(two)\n\na(b)\n",
+  "expected": "foo =\n  bar(one)\n\nbaz =\n  bat(two)\n\na(b)\n",
+  "width": 10
+ },
+ {
+  "file": "general_test.exs",
+  "name": "empty",
+  "input": "foo =\n  bar(one)\n\na(b)\n\nbaz =\n  bat(two)\n",
+  "expected": "foo =\n  bar(one)\n\na(b)\n\nbaz =\n  bat(two)\n",
+  "width": 10
+ },
+ {
+  "file": "general_test.exs",
+  "name": "empty",
+  "input": "a(b)\n\nfoo =\n  bar(one)\n\nbaz =\n  bat(two)\n",
+  "expected": "a(b)\n\nfoo =\n  bar(one)\n\nbaz =\n  bat(two)\n",
+  "width": 10
+ },
+ {
+  "file": "general_test.exs",
+  "name": "empty",
+  "input": "foo =\n  bar(one)\n\none =\n  two(ghi)\n\nbaz =\n  bat(two)\n",
+  "expected": "foo =\n  bar(one)\n\none =\n  two(ghi)\n\nbaz =\n  bat(two)\n",
+  "width": 10
+ },
+ {
+  "file": "general_test.exs",
+  "name": "empty",
+  "input": "block do\n  a =\n    b(foo)\n\n  c =\n    d(bar)\n\n  e =\n    f(baz)\nend\n",
+  "expected": "block do\n  a =\n    b(foo)\n\n  c =\n    d(bar)\n\n  e =\n    f(baz)\nend\n",
+  "width": 10
+ },
+ {
+  "file": "general_test.exs",
+  "name": "empty",
+  "input": "foo(%{\n  key: 1\n})\n\nbar(%{\n  key: 1\n})\n\nbaz(%{\n  key: 1\n})\n",
+  "expected": "foo(%{\n  key: 1\n})\n\nbar(%{\n  key: 1\n})\n\nbaz(%{\n  key: 1\n})\n",
+  "width": 10
+ },
+ {
+  "file": "general_test.exs",
+  "name": "empty",
+  "input": "defmodule Mod do\n  field(:foo)\n  field(:bar)\n  field(:baz)\n  belongs_to(:one)\n  belongs_to(:two)\n  timestamp()\n  lock()\n  has_many(:three)\n  has_many(:four)\n  :ok\n  has_one(:five)\n  has_one(:six)\n  foo = 1\n  bar = 2\n  :before\n  baz = 3\n  :after\nend\n",
+  "expected": "defmodule Mod do\n  field(:foo)\n  field(:bar)\n  field(:baz)\n  belongs_to(:one)\n  belongs_to(:two)\n  timestamp()\n  lock()\n  has_many(:three)\n  has_many(:four)\n  :ok\n  has_one(:five)\n  has_one(:six)\n  foo = 1\n  bar = 2\n  :before\n  baz = 3\n  :after\nend\n",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "empty",
+  "input": "defmodule Mod do\n  field(:foo)\n\n  field(:bar)\n\n  field(:baz)\n\n\n  belongs_to(:one)\n  belongs_to(:two)\n\n\n  timestamp()\n\n  lock()\n\n\n  has_many(:three)\n  has_many(:four)\n\n\n  :ok\n\n\n  has_one(:five)\n  has_one(:six)\n\n\n  foo = 1\n  bar = 2\n\n\n  :before\n  baz = 3\n  :after\nend\n",
+  "expected": "defmodule Mod do\n  field(:foo)\n\n  field(:bar)\n\n  field(:baz)\n\n  belongs_to(:one)\n  belongs_to(:two)\n\n  timestamp()\n\n  lock()\n\n  has_many(:three)\n  has_many(:four)\n\n  :ok\n\n  has_one(:five)\n  has_one(:six)\n\n  foo = 1\n  bar = 2\n\n  :before\n  baz = 3\n  :after\nend\n",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "empty",
+  "input": "def foo(:one), do: 1\ndef foo(:two), do: 2\ndef foo(:three), do: 3\n",
+  "expected": "def foo(:one), do: 1\ndef foo(:two), do: 2\ndef foo(:three), do: 3\n",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "empty",
+  "input": "fun(\n  (\n    foo\n    bar\n  )\n)\n",
+  "expected": "fun(\n  (\n    foo\n    bar\n  )\n)\n",
+  "width": 98
+ },
+ {
+  "file": "general_test.exs",
+  "name": "empty",
+  "input": "assert true,\n  do:\n    (\n      foo\n      bar\n    )\n",
+  "expected": "assert true,\n  do:\n    (\n      foo\n      bar\n    )\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "empty documents",
+  "input": "   ",
+  "expected": "",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "empty documents",
+  "input": "\n",
+  "expected": "",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "empty documents",
+  "input": ";",
+  "expected": "",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "function with multiple calls and case",
+  "input": "def equivalent(string1, string2) when is_binary(string1) and is_binary(string2) do\n  quoted1 = Code.string_to_quoted!(string1)\n  quoted2 = Code.string_to_quoted!(string2)\n\n  case not_equivalent(quoted1, quoted2) do\n    {left, right} -> {:error, left, right}\n    nil -> :ok\n  end\nend\n",
+  "expected": "def equivalent(string1, string2) when is_binary(string1) and is_binary(string2) do\n  quoted1 = Code.string_to_quoted!(string1)\n  quoted2 = Code.string_to_quoted!(string2)\n\n  case not_equivalent(quoted1, quoted2) do\n    {left, right} -> {:error, left, right}\n    nil -> :ok\n  end\nend\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "function with long guards",
+  "input": "defp module_attribute_read?({:@, _, [{var, _, var_context}]})\n     when is_atom(var) and is_atom(var_context) do\n  Macro.classify_atom(var) == :identifier\nend\n",
+  "expected": "defp module_attribute_read?({:@, _, [{var, _, var_context}]})\n     when is_atom(var) and is_atom(var_context) do\n  Macro.classify_atom(var) == :identifier\nend\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "anonymous function with single clause and blocks",
+  "input": "{args_doc, state} =\n  Enum.reduce(args, {[], state}, fn quoted, {acc, state} ->\n    {doc, state} = quoted_to_algebra(quoted, :block, state)\n    doc = doc |> concat(nest(break(\"\"), :reset)) |> group()\n    {[doc | acc], state}\n  end)\n",
+  "expected": "{args_doc, state} =\n  Enum.reduce(args, {[], state}, fn quoted, {acc, state} ->\n    {doc, state} = quoted_to_algebra(quoted, :block, state)\n    doc = doc |> concat(nest(break(\"\"), :reset)) |> group()\n    {[doc | acc], state}\n  end)\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "anonymous function with long single clause and blocks",
+  "input": "{function_count, call_count, total_time} =\n  Enum.reduce(call_results, {0, 0, 0}, fn {_, {count, time}},\n                                          {function_count, call_count, total_time} ->\n    {function_count + 1, call_count + count, total_time + time}\n  end)\n",
+  "expected": "{function_count, call_count, total_time} =\n  Enum.reduce(call_results, {0, 0, 0}, fn {_, {count, time}},\n                                          {function_count, call_count, total_time} ->\n    {function_count + 1, call_count + count, total_time + time}\n  end)\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "cond with long clause args",
+  "input": "cond do\n  parent_prec == prec and parent_assoc == side ->\n    binary_op_to_algebra(op, op_string, left, right, context, state, op_info, nesting)\n\n  parent_op in @required_parens_on_binary_operands or parent_prec > prec or\n      (parent_prec == prec and parent_assoc != side) ->\n    {operand, state} =\n      binary_op_to_algebra(op, op_string, left, right, context, state, op_info, 2)\n\n    {concat(concat(\"(\", nest(operand, 1)), \")\"), state}\n\n  true ->\n    binary_op_to_algebra(op, op_string, left, right, context, state, op_info, 2)\nend\n",
+  "expected": "cond do\n  parent_prec == prec and parent_assoc == side ->\n    binary_op_to_algebra(op, op_string, left, right, context, state, op_info, nesting)\n\n  parent_op in @required_parens_on_binary_operands or parent_prec > prec or\n      (parent_prec == prec and parent_assoc != side) ->\n    {operand, state} =\n      binary_op_to_algebra(op, op_string, left, right, context, state, op_info, 2)\n\n    {concat(concat(\"(\", nest(operand, 1)), \")\"), state}\n\n  true ->\n    binary_op_to_algebra(op, op_string, left, right, context, state, op_info, 2)\nend\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "type with multiple |",
+  "input": "@type t ::\n        binary\n        | :doc_nil\n        | :doc_line\n        | doc_string\n        | doc_cons\n        | doc_nest\n        | doc_break\n        | doc_group\n        | doc_color\n        | doc_force\n        | doc_cancel\n",
+  "expected": "@type t ::\n        binary\n        | :doc_nil\n        | :doc_line\n        | doc_string\n        | doc_cons\n        | doc_nest\n        | doc_break\n        | doc_group\n        | doc_color\n        | doc_force\n        | doc_cancel\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "spec with when keywords and |",
+  "input": "@spec send(dest, msg, [option]) :: :ok | :noconnect | :nosuspend\n      when dest: pid | port | atom | {atom, node},\n           msg: any,\n           option: :noconnect | :nosuspend\n",
+  "expected": "@spec send(dest, msg, [option]) :: :ok | :noconnect | :nosuspend\n      when dest: pid | port | atom | {atom, node},\n           msg: any,\n           option: :noconnect | :nosuspend\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "spec with when keywords and |",
+  "input": "@spec send(dest, msg, [option]) :: :ok | :noconnect | :nosuspend\n      when dest:\n             pid\n             | port\n             | atom\n             | {atom, node}\n             | and_a_really_long_type_to_force_a_line_break\n             | followed_by_another_really_long_type\n",
+  "expected": "@spec send(dest, msg, [option]) :: :ok | :noconnect | :nosuspend\n      when dest:\n             pid\n             | port\n             | atom\n             | {atom, node}\n             | and_a_really_long_type_to_force_a_line_break\n             | followed_by_another_really_long_type\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "spec with when keywords and |",
+  "input": "@callback get_and_update(data, key, (value -> {get_value, value} | :pop)) :: {get_value, data}\n          when get_value: var, data: container\n",
+  "expected": "@callback get_and_update(data, key, (value -> {get_value, value} | :pop)) :: {get_value, data}\n          when get_value: var, data: container\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "spec with multiple keys on type",
+  "input": "@spec foo(%{(String.t() | atom) => any}) :: any\n",
+  "expected": "@spec foo(%{(String.t() | atom) => any}) :: any\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "multiple whens with new lines",
+  "input": "def sleep(timeout)\n    when is_integer(timeout) and timeout >= 0\n    when timeout == :infinity do\n  receive after: (timeout -> :ok)\nend\n",
+  "expected": "def sleep(timeout)\n    when is_integer(timeout) and timeout >= 0\n    when timeout == :infinity do\n  receive after: (timeout -> :ok)\nend\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "function with operator and pipeline",
+  "input": "defp apply_next_break_fits?({fun, meta, args}) when is_atom(fun) and is_list(args) do\n  meta[:terminator] in [@double_heredoc, @single_heredoc] and\n    fun |> Atom.to_string() |> String.starts_with?(\"sigil_\")\nend\n",
+  "expected": "defp apply_next_break_fits?({fun, meta, args}) when is_atom(fun) and is_list(args) do\n  meta[:terminator] in [@double_heredoc, @single_heredoc] and\n    fun |> Atom.to_string() |> String.starts_with?(\"sigil_\")\nend\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "long defstruct definition",
+  "input": "defstruct name: nil,\n          module: nil,\n          schema: nil,\n          alias: nil,\n          base_module: nil,\n          web_module: nil,\n          basename: nil,\n          file: nil,\n          test_file: nil\n",
+  "expected": "defstruct name: nil,\n          module: nil,\n          schema: nil,\n          alias: nil,\n          base_module: nil,\n          web_module: nil,\n          basename: nil,\n          file: nil,\n          test_file: nil\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "mix of operators and arguments",
+  "input": "def count(%{path: path, line_or_bytes: bytes}) do\n  case File.stat(path) do\n    {:ok, %{size: 0}} -> {:error, __MODULE__}\n    {:ok, %{size: size}} -> {:ok, div(size, bytes) + if(rem(size, bytes) == 0, do: 0, else: 1)}\n    {:error, reason} -> raise File.Error, reason: reason, action: \"stream\", path: path\n  end\nend\n",
+  "expected": "def count(%{path: path, line_or_bytes: bytes}) do\n  case File.stat(path) do\n    {:ok, %{size: 0}} -> {:error, __MODULE__}\n    {:ok, %{size: size}} -> {:ok, div(size, bytes) + if(rem(size, bytes) == 0, do: 0, else: 1)}\n    {:error, reason} -> raise File.Error, reason: reason, action: \"stream\", path: path\n  end\nend\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "mix of left and right operands",
+  "input": "defp server_get_modules(handlers) do\n  for(handler(module: module) <- handlers, do: module)\n  |> :ordsets.from_list()\n  |> :ordsets.to_list()\nend\n",
+  "expected": "defp server_get_modules(handlers) do\n  for(handler(module: module) <- handlers, do: module)\n  |> :ordsets.from_list()\n  |> :ordsets.to_list()\nend\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "mix of left and right operands",
+  "input": "neighbours = for({_, _} = t <- neighbours, do: t) |> :sets.from_list()\n",
+  "expected": "neighbours = for({_, _} = t <- neighbours, do: t) |> :sets.from_list()\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "long expression with single line anonymous function",
+  "input": "for_many(uniq_list_of(integer(1..10000)), fn list ->\n  assert Enum.uniq(list) == list\nend)\n",
+  "expected": "for_many(uniq_list_of(integer(1..10000)), fn list ->\n  assert Enum.uniq(list) == list\nend)\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "long comprehension",
+  "input": "for %{app: app, opts: opts, top_level: true} <- Mix.Dep.cached(),\n    Keyword.get(opts, :app, true),\n    Keyword.get(opts, :runtime, true),\n    not Keyword.get(opts, :optional, false),\n    app not in included_applications,\n    app not in included_applications,\n    do: app\n",
+  "expected": "for %{app: app, opts: opts, top_level: true} <- Mix.Dep.cached(),\n    Keyword.get(opts, :app, true),\n    Keyword.get(opts, :runtime, true),\n    not Keyword.get(opts, :optional, false),\n    app not in included_applications,\n    app not in included_applications,\n    do: app\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "short comprehensions",
+  "input": "for {protocol, :protocol, _beam} <- removed_metadata,\n    remove_consolidated(protocol, output),\n    do: {protocol, true},\n    into: %{}\n",
+  "expected": "for {protocol, :protocol, _beam} <- removed_metadata,\n    remove_consolidated(protocol, output),\n    do: {protocol, true},\n    into: %{}\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "comprehensions with when",
+  "input": "for {key, value} when is_atom(key) <- Map.to_list(map),\n    key = Atom.to_string(key),\n    String.starts_with?(key, hint) do\n  %{kind: :map_key, name: key, value_is_map: is_map(value)}\nend\n",
+  "expected": "for {key, value} when is_atom(key) <- Map.to_list(map),\n    key = Atom.to_string(key),\n    String.starts_with?(key, hint) do\n  %{kind: :map_key, name: key, value_is_map: is_map(value)}\nend\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "comprehensions with when",
+  "input": "with {_, doc} when unquote(doc_attr?) <-\n       Module.get_attribute(__MODULE__, unquote(name), unquote(escaped)),\n     do: doc\n",
+  "expected": "with {_, doc} when unquote(doc_attr?) <-\n       Module.get_attribute(__MODULE__, unquote(name), unquote(escaped)),\n     do: doc\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "next break fits followed by inline tuple",
+  "input": "assert ExUnit.Filters.eval([line: \"1\"], [:line], %{line: 3, describe_line: 2}, tests) ==\n         {:error, \"due to line filter\"}\n",
+  "expected": "assert ExUnit.Filters.eval([line: \"1\"], [:line], %{line: 3, describe_line: 2}, tests) ==\n         {:error, \"due to line filter\"}\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "try/catch with clause comment",
+  "input": "def format_error(reason) do\n  try do\n    do_format_error(reason)\n  catch\n    # A user could create an error that looks like a built-in one\n    # causing an error.\n    :error, _ ->\n      inspect(reason)\n  end\nend\n",
+  "expected": "def format_error(reason) do\n  try do\n    do_format_error(reason)\n  catch\n    # A user could create an error that looks like a built-in one\n    # causing an error.\n    :error, _ ->\n      inspect(reason)\n  end\nend\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "case with when and clause comment",
+  "input": "case decomposition do\n  # Decomposition\n  <<h, _::binary>> when h != ?< ->\n    decomposition =\n      decomposition\n      |> :binary.split(\" \", [:global])\n      |> Enum.map(&String.to_integer(&1, 16))\n\n    Map.put(dacc, String.to_integer(codepoint, 16), decomposition)\n\n  _ ->\n    dacc\nend\n",
+  "expected": "case decomposition do\n  # Decomposition\n  <<h, _::binary>> when h != ?< ->\n    decomposition =\n      decomposition\n      |> :binary.split(\" \", [:global])\n      |> Enum.map(&String.to_integer(&1, 16))\n\n    Map.put(dacc, String.to_integer(codepoint, 16), decomposition)\n\n  _ ->\n    dacc\nend\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "do-end inside binary",
+  "input": "<<if true do\n    \"hello\"\n  end::binary>>\n",
+  "expected": "<<if true do\n    \"hello\"\n  end::binary>>\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "anonymous function with parens around integer argument",
+  "input": "fn (1) -> \"hello\" end\n",
+  "expected": "fn 1 -> \"hello\" end\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "no parens keywords at the end of the line",
+  "input": "defmodule Mod do\n  def token_list_downcase(<<char, rest::binary>>, acc) when is_whitespace(char) or is_comma(char), do: token_list_downcase(rest, acc)\n  def token_list_downcase(some_really_long_arg11, some_really_long_arg22, some_really_long_arg33), do: token_list_downcase(rest, acc)\nend\n",
+  "expected": "defmodule Mod do\n  def token_list_downcase(<<char, rest::binary>>, acc) when is_whitespace(char) or is_comma(char),\n    do: token_list_downcase(rest, acc)\n\n  def token_list_downcase(some_really_long_arg11, some_really_long_arg22, some_really_long_arg33),\n    do: token_list_downcase(rest, acc)\nend\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "keyword lists in last line",
+  "input": "content =\n  config(VeryLongModuleNameThatWillCauseBreak, \"new.html\",\n    conn: conn,\n    changeset: changeset,\n    categories: categories\n  )\n",
+  "expected": "content =\n  config(VeryLongModuleNameThatWillCauseBreak, \"new.html\",\n    conn: conn,\n    changeset: changeset,\n    categories: categories\n  )\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "keyword lists in last line",
+  "input": "content =\n  config VeryLongModuleNameThatWillCauseBreak, \"new.html\",\n    conn: conn,\n    changeset: changeset,\n    categories: categories\n",
+  "expected": "content =\n  config VeryLongModuleNameThatWillCauseBreak, \"new.html\",\n    conn: conn,\n    changeset: changeset,\n    categories: categories\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "do at the end of the line with single argument",
+  "input": "defmodule Location do\n  def new(line, column) when is_integer(line) and line >= 0 and is_integer(column) and column >= 0 do\n    %{column: column, line: line}\n  end\nend\n",
+  "expected": "defmodule Location do\n  def new(line, column)\n      when is_integer(line) and line >= 0 and is_integer(column) and column >= 0 do\n    %{column: column, line: line}\n  end\nend\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "tuples as trees",
+  "input": "@document Parser.parse(\n  {\"html\", [], [\n     {\"head\", [], []},\n     {\"body\", [], [\n          {\"div\", [], [\n              {\"p\", [], [\"1\"]},\n              {\"p\", [], [\"2\"]},\n              {\"div\", [], [\n                  {\"p\", [], [\"3\"]},\n                  {\"p\", [], [\"4\"]}]},\n              {\"p\", [], [\"5\"]}]}]}]})\n",
+  "expected": "@document Parser.parse(\n            {\"html\", [],\n             [\n               {\"head\", [], []},\n               {\"body\", [],\n                [\n                  {\"div\", [],\n                   [\n                     {\"p\", [], [\"1\"]},\n                     {\"p\", [], [\"2\"]},\n                     {\"div\", [],\n                      [\n                        {\"p\", [], [\"3\"]},\n                        {\"p\", [], [\"4\"]}\n                      ]},\n                     {\"p\", [], [\"5\"]}\n                   ]}\n                ]}\n             ]}\n          )\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "first argument in a call without parens with comments",
+  "input": "with bar ::\n       :ok\n       | :invalid\n       # | :unknown\n       | :other\n",
+  "expected": "with bar ::\n       :ok\n       | :invalid\n       # | :unknown\n       | :other\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "first argument in a call without parens with comments",
+  "input": "@spec bar ::\n        :ok\n        | :invalid\n        # | :unknown\n        | :other\n",
+  "expected": "@spec bar ::\n        :ok\n        | :invalid\n        # | :unknown\n        | :other\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "when with keywords inside call",
+  "input": "quote((bar(foo(1)) when bat: foo(1)), [])\n",
+  "expected": "quote((bar(foo(1)) when bat: foo(1)), [])\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "when with keywords inside call",
+  "input": "quote(do: (bar(foo(1)) when bat: foo(1)), line: 1)\n",
+  "expected": "quote(do: (bar(foo(1)) when bat: foo(1)), line: 1)\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "when with keywords inside call",
+  "input": "typespec(quote(do: (bar(foo(1)) when bat: foo(1))), [foo: 1], [])\n",
+  "expected": "typespec(quote(do: (bar(foo(1)) when bat: foo(1))), [foo: 1], [])\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "false positive sigil",
+  "input": "def sigil_d(<<year::2-bytes, \"-\", month::2-bytes, \"-\", day::2-bytes>>, calendar) do\n  ymd(year, month, day, calendar)\nend\n",
+  "expected": "def sigil_d(<<year::2-bytes, \"-\", month::2-bytes, \"-\", day::2-bytes>>, calendar) do\n  ymd(year, month, day, calendar)\nend\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "newline after stab",
+  "input": "capture_io(\":erl. mof*,,l\", fn ->\n  assert :io.scan_erl_form(~c\">\") == {:ok, [{:\":\", 1}, {:atom, 1, :erl}, {:dot, 1}], 1}\n\n  expected_tokens = [{:atom, 1, :mof}, {:*, 1}, {:\",\", 1}, {:\",\", 1}, {:atom, 1, :l}]\n  assert :io.scan_erl_form(~c\">\") == {:ok, expected_tokens, 1}\n\n  assert :io.scan_erl_form(~c\">\") == {:eof, 1}\nend)\n",
+  "expected": "capture_io(\":erl. mof*,,l\", fn ->\n  assert :io.scan_erl_form(~c\">\") == {:ok, [{:\":\", 1}, {:atom, 1, :erl}, {:dot, 1}], 1}\n\n  expected_tokens = [{:atom, 1, :mof}, {:*, 1}, {:\",\", 1}, {:\",\", 1}, {:atom, 1, :l}]\n  assert :io.scan_erl_form(~c\">\") == {:ok, expected_tokens, 1}\n\n  assert :io.scan_erl_form(~c\">\") == {:eof, 1}\nend)\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "capture with operators",
+  "input": "\"this works\" |> (&String.upcase/1) |> (&String.downcase/1)\n",
+  "expected": "\"this works\" |> (&String.upcase/1) |> (&String.downcase/1)\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "capture with operators",
+  "input": "\"this works\" || (&String.upcase/1) || (&String.downcase/1)\n",
+  "expected": "\"this works\" || (&String.upcase/1) || (&String.downcase/1)\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "capture with operators",
+  "input": "\"this works\" == (&String.upcase/1) == (&String.downcase/1)\n",
+  "expected": "\"this works\" == (&String.upcase/1) == (&String.downcase/1)\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "capture with operators",
+  "input": "\"this works\" = (&String.upcase/1) = (&String.downcase/1)\n",
+  "expected": "\"this works\" = (&String.upcase/1) = &String.downcase/1\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "capture with operators",
+  "input": "\"this works\" ++ (&String.upcase/1) ++ (&String.downcase/1)\n",
+  "expected": "\"this works\" ++ (&String.upcase/1) ++ &String.downcase/1\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "capture with operators",
+  "input": "\"this works\" +++ (&String.upcase/1) +++ (&String.downcase/1)\n",
+  "expected": "\"this works\" +++ (&String.upcase/1) +++ &String.downcase/1\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "capture with operators",
+  "input": "\"this works\" | (&String.upcase/1) | (&String.downcase/1)\n",
+  "expected": "\"this works\" | (&String.upcase/1) | &String.downcase/1\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "comment inside operator with when",
+  "input": "raise function(x) ::\n        # Comment\n        any\n",
+  "expected": "raise function(x) ::\n        # Comment\n        any\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "comment inside operator with when",
+  "input": "raise function(x) ::\n        # Comment\n        any\n      when x: any\n",
+  "expected": "raise function(x) ::\n        # Comment\n        any\n      when x: any\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "comment inside operator with when",
+  "input": "@spec function(x) ::\n        # Comment\n        any\n      when x: any\n",
+  "expected": "@spec function(x) ::\n        # Comment\n        any\n      when x: any\n",
+  "width": 98
+ },
+ {
+  "file": "integration_test.exs",
+  "name": "comment inside operator with when",
+  "input": "@spec function(x) ::\n        # Comment\n        any\n      when x\n      when y\n",
+  "expected": "@spec function(x) ::\n        # Comment\n        any\n      when x\n      when y\n",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "in decimal base",
+  "input": "0",
+  "expected": "0",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "in decimal base",
+  "input": "100",
+  "expected": "100",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "in decimal base",
+  "input": "007",
+  "expected": "007",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "in decimal base",
+  "input": "10000",
+  "expected": "10000",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "in decimal base",
+  "input": "100_00",
+  "expected": "100_00",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "in decimal base",
+  "input": "100000",
+  "expected": "100_000",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "in decimal base",
+  "input": "1000000",
+  "expected": "1_000_000",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "in decimal base",
+  "input": "0b0",
+  "expected": "0b0",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "in decimal base",
+  "input": "0b1",
+  "expected": "0b1",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "in decimal base",
+  "input": "0b101",
+  "expected": "0b101",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "in decimal base",
+  "input": "0b01",
+  "expected": "0b01",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "in decimal base",
+  "input": "0b111_111",
+  "expected": "0b111_111",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "in decimal base",
+  "input": "0o77",
+  "expected": "0o77",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "in decimal base",
+  "input": "0o0",
+  "expected": "0o0",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "in decimal base",
+  "input": "0o01",
+  "expected": "0o01",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "in decimal base",
+  "input": "0o777_777",
+  "expected": "0o777_777",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "in decimal base",
+  "input": "0x1",
+  "expected": "0x1",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "in decimal base",
+  "input": "0xabcdef",
+  "expected": "0xABCDEF",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "in decimal base",
+  "input": "0x01",
+  "expected": "0x01",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "in decimal base",
+  "input": "0xfff_fff",
+  "expected": "0xFFF_FFF",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "in decimal base",
+  "input": "?a",
+  "expected": "?a",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "in decimal base",
+  "input": "?1",
+  "expected": "?1",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "in decimal base",
+  "input": "?\u00e8",
+  "expected": "?\u00e8",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "in decimal base",
+  "input": "??",
+  "expected": "??",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "in decimal base",
+  "input": "?\\\\",
+  "expected": "?\\\\",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "in decimal base",
+  "input": "?\\s",
+  "expected": "?\\s",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "in decimal base",
+  "input": "?\ud83c\udfbe",
+  "expected": "?\ud83c\udfbe",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "with normal notation",
+  "input": "0.0",
+  "expected": "0.0",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "with normal notation",
+  "input": "1.0",
+  "expected": "1.0",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "with normal notation",
+  "input": "123.456",
+  "expected": "123.456",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "with normal notation",
+  "input": "0.0000001",
+  "expected": "0.0000001",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "with normal notation",
+  "input": "001.100",
+  "expected": "001.100",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "with normal notation",
+  "input": "0_10000_0.000_000",
+  "expected": "0_10000_0.000_000",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "with normal notation",
+  "input": "0100000.000000",
+  "expected": "0_100_000.000000",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "with normal notation",
+  "input": "1.0e1",
+  "expected": "1.0e1",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "with normal notation",
+  "input": "1.0e-1",
+  "expected": "1.0e-1",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "with normal notation",
+  "input": "1.0e01",
+  "expected": "1.0e01",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "with normal notation",
+  "input": "1.0e-01",
+  "expected": "1.0e-01",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "with normal notation",
+  "input": "001.100e-010",
+  "expected": "001.100e-010",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "with normal notation",
+  "input": "0_100_0000.100e-010",
+  "expected": "0_100_0000.100e-010",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "with normal notation",
+  "input": "0100000.0e-5",
+  "expected": "0_100_000.0e-5",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "with normal notation",
+  "input": "1.0E01",
+  "expected": "1.0e01",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "with normal notation",
+  "input": "1.0E-01",
+  "expected": "1.0e-01",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "true, false, nil",
+  "input": "nil",
+  "expected": "nil",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "true, false, nil",
+  "input": "true",
+  "expected": "true",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "true, false, nil",
+  "input": "false",
+  "expected": "false",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "without escapes",
+  "input": "\"fo\no\"\n",
+  "expected": "\"fo\no\"\n",
+  "width": 98
+ },
+ {
+  "file": "literals_test.exs",
+  "name": "without escapes",
+  "input": "'fo\no'\n",
+  "expected": "'fo\no'\n",
+  "width": 98
+ },
+ {
+  "file": "migration_test.exs",
+  "name": "adds parentheses on the right operand",
+  "input": "x |> y",
+  "expected": "x |> y",
+  "width": 98
+ },
+ {
+  "file": "migration_test.exs",
+  "name": "adds parentheses on the right operand",
+  "input": "x |> y |> z",
+  "expected": "x |> y |> z",
+  "width": 98
+ },
+ {
+  "file": "migration_test.exs",
+  "name": "adds parentheses on the right operand",
+  "input": "x |> y.z",
+  "expected": "x |> y.z",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "is kept as is inside delimiters",
+  "input": "foo(..)",
+  "expected": "foo(..)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "is kept as is inside delimiters",
+  "input": "foo(bar, ..)",
+  "expected": "foo(bar, ..)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "is kept as is inside delimiters",
+  "input": "foo[..]",
+  "expected": "foo[..]",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "is kept as is inside delimiters",
+  "input": "foo(key: ..)",
+  "expected": "foo(key: ..)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "is kept as is inside delimiters",
+  "input": "[.., :ok]",
+  "expected": "[.., :ok]",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "is kept as is inside delimiters",
+  "input": "{.., :ok}",
+  "expected": "{.., :ok}",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "is kept as is inside delimiters",
+  "input": "%{key: ..}",
+  "expected": "%{key: ..}",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "is kept as is inside delimiters",
+  "input": "require(..)",
+  "expected": "require(..)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "is kept as is inside delimiters",
+  "input": "require(foo, ..)",
+  "expected": "require(foo, ..)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "is kept as is inside delimiters",
+  "input": "require(.., bar)",
+  "expected": "require(.., bar)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "is kept as is inside delimiters",
+  "input": "assert [.., :ok]",
+  "expected": "assert [.., :ok]",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "is kept as is inside delimiters",
+  "input": "assert {.., :ok}",
+  "expected": "assert {.., :ok}",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "is kept as is inside delimiters",
+  "input": "..",
+  "expected": "(..)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "is kept as is inside delimiters",
+  "input": "..;..",
+  "expected": "(..)\n(..)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "is kept as is inside delimiters",
+  "input": "not ..",
+  "expected": "not (..)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "is kept as is inside delimiters",
+  "input": "left = ..",
+  "expected": "left = (..)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "is kept as is inside delimiters",
+  "input": ".. = right",
+  "expected": "(..) = right",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "is kept as is inside delimiters",
+  "input": "0..\n..",
+  "expected": "0..(..)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "is kept as is inside delimiters",
+  "input": "(..)..0",
+  "expected": "(..)..0",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "is kept as is inside delimiters",
+  "input": "left\n(.. |> right)",
+  "expected": "left\n(..) |> right",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "is kept as is inside delimiters",
+  "input": "require (..)",
+  "expected": "require (..)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "is kept as is inside delimiters",
+  "input": "require foo, (..)",
+  "expected": "require foo, (..)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "is kept as is inside delimiters",
+  "input": "require (..), bar",
+  "expected": "require (..), bar",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "is kept as is inside delimiters",
+  "input": "assert (..) == 0..-1//1",
+  "expected": "assert (..) == 0..-1//1",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "is kept as is inside delimiters",
+  "input": "assert 0..-1//1 == (..)",
+  "expected": "assert 0..-1//1 == (..)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "is kept as is inside delimiters",
+  "input": "defmacro (..) do\n  :ok\nend\\\n",
+  "expected": "defmacro (..) do\n  :ok\nend\\\n",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "is kept as is inside delimiters",
+  "input": "Range.range? (..)",
+  "expected": "Range.range?(..)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats symbol operators without spaces",
+  "input": "+ 1",
+  "expected": "+1",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats symbol operators without spaces",
+  "input": "- 1",
+  "expected": "-1",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats symbol operators without spaces",
+  "input": "! 1",
+  "expected": "!1",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats symbol operators without spaces",
+  "input": "^ 1",
+  "expected": "^1",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats symbol operators without spaces",
+  "input": "not 1",
+  "expected": "not 1",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats symbol operators without spaces",
+  "input": "not true",
+  "expected": "not true",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats symbol operators without spaces",
+  "input": "!+1",
+  "expected": "!(+1)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats symbol operators without spaces",
+  "input": "+ +1",
+  "expected": "+(+1)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats symbol operators without spaces",
+  "input": "not +1",
+  "expected": "not (+1)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats symbol operators without spaces",
+  "input": "!not 1",
+  "expected": "!(not 1)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats symbol operators without spaces",
+  "input": "not !1",
+  "expected": "not (!1)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats symbol operators without spaces",
+  "input": "not(!1)",
+  "expected": "not (!1)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats symbol operators without spaces",
+  "input": "not(1 + 1)",
+  "expected": "not (1 + 1)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats symbol operators without spaces",
+  "input": "-(2**2)",
+  "expected": "-(2 ** 2)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats symbol operators without spaces",
+  "input": "def -(2 ** 2)",
+  "expected": "def -(2 ** 2)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats symbol operators without spaces",
+  "input": "def -var",
+  "expected": "def -var",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats symbol operators without spaces",
+  "input": "def (-(2 ** 2))",
+  "expected": "def -(2 ** 2)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats symbol operators without spaces",
+  "input": "def --var",
+  "expected": "def -- var",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats symbol operators without spaces",
+  "input": "def -+var",
+  "expected": "def -(+var)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats symbol operators without spaces",
+  "input": "! ! var",
+  "expected": "!!var",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats symbol operators without spaces",
+  "input": "not not var",
+  "expected": "not not var",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats symbol operators without spaces",
+  "input": "+foo(bar, baz, bat)",
+  "expected": "+foo(\n  bar,\n  baz,\n  bat\n)\n",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats symbol operators without spaces",
+  "input": "+assert foo,\n        bar\n",
+  "expected": "+assert foo,\n        bar\n",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats symbol operators without spaces",
+  "input": "not foo(bar, baz, bat)",
+  "expected": "not foo(\n  bar,\n  baz,\n  bat\n)\n",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats symbol operators without spaces",
+  "input": "not assert foo,\n           bar\n",
+  "expected": "not assert foo,\n           bar\n",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats symbol operators without spaces",
+  "input": "if +value do\n  true\nend\n",
+  "expected": "if +value do\n  true\nend\n",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats without spaces",
+  "input": "1 .. 2",
+  "expected": "1..2",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats without spaces",
+  "input": "123_456_789..987_654_321",
+  "expected": "123_456_789..987_654_321",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats without spaces",
+  "input": "1 .. 2 // 3",
+  "expected": "1..2//3",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats without spaces",
+  "input": "(1..2//3).step",
+  "expected": "(1..2//3).step",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats without spaces",
+  "input": "123_456_789..987_654_321//147_268_369",
+  "expected": "123_456_789..987_654_321//147_268_369",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats without spaces",
+  "input": "1 in 2",
+  "expected": "1 in 2",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats without spaces",
+  "input": "1\\\\2",
+  "expected": "1 \\\\ 2",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats without spaces",
+  "input": "123_456_789 in 987_654_321",
+  "expected": "123_456_789 in 987_654_321",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats without spaces",
+  "input": "not(foo in bar)",
+  "expected": "foo not in bar",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats without spaces",
+  "input": "foo not in bar",
+  "expected": "foo not in bar",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats without spaces",
+  "input": "(not foo) in bar",
+  "expected": "(not foo) in bar",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats without spaces",
+  "input": "(!foo) in bar",
+  "expected": "(!foo) in bar",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats without spaces",
+  "input": "!foo not in bar",
+  "expected": "!foo not in bar",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats without spaces",
+  "input": "!!foo in bar",
+  "expected": "!((!foo) in bar)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats without spaces",
+  "input": "!not foo in bar",
+  "expected": "!((not foo) in bar)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats without spaces",
+  "input": "a not in b in c",
+  "expected": "(not (a in b)) in c",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats without spaces",
+  "input": "a in b not in c in d",
+  "expected": "(not (a in b in c)) in d",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats without spaces",
+  "input": "a not in b not in c in d",
+  "expected": "(not ((not (a in b)) in c)) in d",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats without spaces",
+  "input": "(crc >>> 8) ||| byte",
+  "expected": "crc >>> 8 ||| byte",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats without spaces",
+  "input": "crc >>> (8 ||| byte)",
+  "expected": "crc >>> (8 ||| byte)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "1|>2",
+  "expected": "1 |> 2",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "123_456_789 |> 987_654_321",
+  "expected": "123_456_789\n|> 987_654_321\n",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "123 |> foo(bar, baz)",
+  "expected": "123\n|> foo(\n  bar,\n  baz\n)\n",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "123 |> foo(bar) |> bar(bat)",
+  "expected": "123\n|> foo(\n  bar\n)\n|> bar(\n  bat\n)\n",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "foo(bar, 123 |> bar(baz))",
+  "expected": "foo(\n  bar,\n  123\n  |> bar(\n    baz\n  )\n)\n",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "foo(bar, baz) |> 123",
+  "expected": "foo(\n  bar,\n  baz\n)\n|> 123\n",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "foo(bar, baz) |> 123 |> 456",
+  "expected": "foo(\n  bar,\n  baz\n)\n|> 123\n|> 456\n",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "123 |> foo(bar, baz) |> 456",
+  "expected": "123\n|> foo(\n  bar,\n  baz\n)\n|> 456\n",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "foo <~> bar ~> baz",
+  "expected": "foo <~> bar ~> baz",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "foo <~> bar ~> baz",
+  "expected": "foo\n<~> bar\n~> baz\n",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "foo ++ bar ++ baz -- bat",
+  "expected": "foo ++ bar ++ (baz -- bat)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "foo +++ bar +++ baz --- bat",
+  "expected": "foo +++ bar +++ (baz --- bat)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "foo\n|> bar\n",
+  "expected": "foo\n|> bar\n",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "foo =\n  one\n  |> two()\n  |> three()\n",
+  "expected": "foo =\n  one\n  |> two()\n  |> three()\n",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "foo |>\n  bar\n",
+  "expected": "foo\n|> bar\n",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "1++2",
+  "expected": "1 ++ 2",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "1+++2",
+  "expected": "1 +++ 2",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "123_456_789 ++ 987_654_321",
+  "expected": "123_456_789 ++\n  987_654_321\n",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "123 ++ foo(bar)",
+  "expected": "123 ++\n  foo(bar)\n",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "123 ++ foo(bar, baz)",
+  "expected": "123 ++\n  foo(\n    bar,\n    baz\n  )\n",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "foo(bar, 123 ++ bar(baz))",
+  "expected": "foo(\n  bar,\n  123 ++\n    bar(\n      baz\n    )\n)\n",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "foo(bar, baz) ++ 123",
+  "expected": "foo(\n  bar,\n  baz\n) ++ 123\n",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "foo == bar == baz",
+  "expected": "foo == bar == baz",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "a == b == c",
+  "expected": "a == b ==\n  c\n",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "(a == (b == c))",
+  "expected": "a ==\n  (b == c)\n",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "foo == bar == baz",
+  "expected": "foo == bar ==\n  baz\n",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "(foo == (bar == baz))",
+  "expected": "foo ==\n  (bar ==\n     baz)\n",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "foo ++ bar ++ baz",
+  "expected": "foo ++ bar ++ baz",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "foo -- bar -- baz",
+  "expected": "foo -- (bar -- baz)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "foo +++ bar +++ baz",
+  "expected": "foo +++ bar +++ baz",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "foo --- bar --- baz",
+  "expected": "foo --- (bar --- baz)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "a ++ b ++ c",
+  "expected": "a ++\n  b ++ c\n",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "((a ++ b) ++ c)",
+  "expected": "(a ++ b) ++\n  c\n",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "foo ++ bar ++ baz",
+  "expected": "foo ++\n  bar ++\n  baz\n",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "((foo ++ bar) ++ baz)",
+  "expected": "(foo ++\n   bar) ++\n  baz\n",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "(a + b) == (c + d)",
+  "expected": "a + b == c + d",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "a + (b == c) + d",
+  "expected": "a + (b == c) + d",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "(a + b) == (c + d)",
+  "expected": "a + b ==\n  c + d\n",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "a * (b + c) * d",
+  "expected": "a *\n  (b + c) *\n  d\n",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "(one + two) == (three + four)",
+  "expected": "one + two ==\n  three + four\n",
+  "width": 20
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "one * (two + three) * four",
+  "expected": "one * (two + three) *\n  four\n",
+  "width": 20
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "one * (two + three + four) * five",
+  "expected": "one *\n  (two + three +\n     four) * five\n",
+  "width": 20
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "var = one * (two + three + four) * five",
+  "expected": "var =\n  one *\n    (two + three +\n       four) * five\n",
+  "width": 20
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "(a |> b) ++ (c |> d)",
+  "expected": "(a |> b) ++ (c |> d)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "a + b |> c + d",
+  "expected": "(a + b) |> (c + d)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "a ++ b |> c ++ d",
+  "expected": "(a ++ b) |> (c ++ d)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "a |> b ++ c |> d",
+  "expected": "a |> (b ++ c) |> d",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "1..2 |> 3..4",
+  "expected": "1..2 |> 3..4",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "a or b or c",
+  "expected": "a or b or c",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "a or b and c",
+  "expected": "a or (b and c)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "a and b or c",
+  "expected": "(a and b) or c",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "var :: a | b and c | d",
+  "expected": "var ::\n  a\n  | b and\n      c\n  | d\n",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "var :: a | b and c + d + e + f | g",
+  "expected": "var ::\n  a\n  | b and\n      c + d + e + f\n  | g\n",
+  "width": 20
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "var ::\n  {\n    :one,\n    :two\n  }\n  | :three\n",
+  "expected": "var ::\n  {\n    :one,\n    :two\n  }\n  | :three\n",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "foo + bar +\n  baz + bat\n",
+  "expected": "foo + bar +\n  baz + bat\n",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "foo +\n  bar +\n  baz +\n  bat\n",
+  "expected": "foo +\n  bar +\n  baz +\n  bat\n",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "foo ++ bar ++\n  baz ++ bat\n",
+  "expected": "foo ++\n  bar ++\n  baz ++ bat\n",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "formats with spaces",
+  "input": "foo ++\n  bar ++\n  baz ++\n  bat\n",
+  "expected": "foo ++\n  bar ++\n  baz ++\n  bat\n",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with calls",
+  "input": "var = fun(one, two, three)",
+  "expected": "var =\n  fun(\n    one,\n    two,\n    three\n  )\n",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with calls",
+  "input": "fun(one, two, three) = var",
+  "expected": "fun(\n  one,\n  two,\n  three\n) = var\n",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with calls",
+  "input": "fun(foo, bar) = fun(baz, bat)",
+  "expected": "fun(\n  foo,\n  bar\n) =\n  fun(\n    baz,\n    bat\n  )\n",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with calls",
+  "input": "fun(foo, bar) = fun(baz, bat)",
+  "expected": "fun(foo, bar) =\n  fun(baz, bat)\n",
+  "width": 20
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with calls",
+  "input": "var = [one, two, three]",
+  "expected": "var = [\n  one,\n  two,\n  three\n]\n",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with calls",
+  "input": "var =\n  [one, two, three]\n",
+  "expected": "var =\n  [\n    one,\n    two,\n    three\n  ]\n",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with calls",
+  "input": "[one, two, three] = var",
+  "expected": "[\n  one,\n  two,\n  three\n] = var\n",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with calls",
+  "input": "[one, two, three] = foo(bar, baz)",
+  "expected": "[one, two, three] =\n  foo(bar, baz)\n",
+  "width": 20
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with calls",
+  "input": "var = fn arg1 -> body1; arg2 -> body2 end",
+  "expected": "var = fn\n  arg1 ->\n    body1\n\n  arg2 ->\n    body2\nend\n",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with calls",
+  "input": "var = fn arg1 -> body1; arg2 -> body2 end",
+  "expected": "var = fn\n  arg1 -> body1\n  arg2 -> body2\nend\n",
+  "width": 20
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with calls",
+  "input": "var =\n  case true do\n    foo -> bar\n    baz -> bat\n  end\n",
+  "expected": "var =\n  case true do\n    foo -> bar\n    baz -> bat\n  end\n",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "when reading",
+  "input": "@ my_attribute",
+  "expected": "@my_attribute",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "when reading",
+  "input": "@ my_attribute(:some_value)",
+  "expected": "@my_attribute :some_value",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "when reading",
+  "input": "@my_long_attribute",
+  "expected": "@my_long_attribute",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "when reading",
+  "input": "@my_long_attribute :some_value",
+  "expected": "@my_long_attribute :some_value",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "when reading",
+  "input": "@attr (for x <- y do\n         z\n       end)\n",
+  "expected": "@attr (for x <- y do\n         z\n       end)\n",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "when reading",
+  "input": "my_fun(@foo(bar), baz)",
+  "expected": "my_fun(@foo(bar), baz)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "when reading",
+  "input": "@(1 + 1)",
+  "expected": "@(1 + 1)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "when reading",
+  "input": "@:foo",
+  "expected": "@:foo",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "when reading",
+  "input": "+@foo",
+  "expected": "+@foo",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "when reading",
+  "input": "@@foo",
+  "expected": "@@foo",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "when reading",
+  "input": "@(+foo)",
+  "expected": "@(+foo)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "when reading",
+  "input": "!(@(1 + 1))",
+  "expected": "!(@(1 + 1))",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "when reading",
+  "input": "(@Foo).Baz",
+  "expected": "(@Foo).Baz",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "when reading",
+  "input": "@bar(1, 2)",
+  "expected": "@bar(1, 2)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "when reading",
+  "input": "@+1",
+  "expected": "@(+1)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "when reading",
+  "input": "@Foo.Baz",
+  "expected": "(@Foo).Baz",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "when reading",
+  "input": "@(Foo.Bar).Baz",
+  "expected": "(@(Foo.Bar)).Baz",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "when reading",
+  "input": "@(@@foo)",
+  "expected": "@(@@foo)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "when reading",
+  "input": "@@/x",
+  "expected": "@@ / x",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "when reading",
+  "input": "@@@/x",
+  "expected": "@@@ / x",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "when reading",
+  "input": "@really_long_expr foo + bar",
+  "expected": "@really_long_expr foo +\n                    bar\n",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "when reading",
+  "input": "@doc do\n  :ok\nend\n",
+  "expected": "@doc do\n  :ok\nend\n",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "when reading",
+  "input": "use (@doc do\n       :end\n     end)\n",
+  "expected": "use (@doc do\n       :end\n     end)\n",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "when reading",
+  "input": "@foo [\n  bar: baz\n]\n",
+  "expected": "@foo [\n  bar: baz\n]\n",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with integers",
+  "input": "&1",
+  "expected": "&1",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with integers",
+  "input": "&(&1)",
+  "expected": "& &1",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with integers",
+  "input": "&(&1.foo)",
+  "expected": "& &1.foo",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with integers",
+  "input": "& +1",
+  "expected": "&(+1)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with integers",
+  "input": "& 1[:foo]",
+  "expected": "& 1[:foo]",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with integers",
+  "input": "& not &1",
+  "expected": "&(not &1)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with integers",
+  "input": "& a ++ b",
+  "expected": "&(a ++ b)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with integers",
+  "input": "& &1 && &2",
+  "expected": "&(&1 && &2)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with integers",
+  "input": "&(&1 | &2)",
+  "expected": "&(&1 | &2)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with integers",
+  "input": "(& &1) == (& &2)",
+  "expected": "(& &1) == (& &2)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with integers",
+  "input": "(& &1) and (& &2)",
+  "expected": "(& &1) and (& &2)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with integers",
+  "input": "(&foo/1) and (&bar/1)",
+  "expected": "(&foo/1) and (&bar/1)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with integers",
+  "input": "[(&IO.puts/1) | &IO.puts/2]",
+  "expected": "[(&IO.puts/1) | &IO.puts/2]",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with integers",
+  "input": "& local(&1, &2)",
+  "expected": "&local(&1, &2)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with integers",
+  "input": "&-local(&1, &2)",
+  "expected": "&(-local(&1, &2))",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with integers",
+  "input": "&(1; 2)",
+  "expected": "&(\n  1\n  2\n)\n",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with integers",
+  "input": "&assert foo,\n        bar\n",
+  "expected": "&assert foo,\n        bar\n",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with integers",
+  "input": "(&Foo).Bar",
+  "expected": "(&Foo).Bar",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with integers",
+  "input": "&(Foo).Bar",
+  "expected": "&Foo.Bar",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with integers",
+  "input": "&(Foo.Bar).Baz",
+  "expected": "&Foo.Bar.Baz",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with integers",
+  "input": "&(foo/1)",
+  "expected": "&foo/1",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with integers",
+  "input": "&(foo/bar)",
+  "expected": "&(foo / bar)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with integers",
+  "input": "&+/2",
+  "expected": "&+/2",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with integers",
+  "input": "&and/2",
+  "expected": "&and/2",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with integers",
+  "input": "& &&/2",
+  "expected": "& &&/2",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with integers",
+  "input": "& &/1",
+  "expected": "& &/1",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with integers",
+  "input": "&//2",
+  "expected": "&//2",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with integers",
+  "input": "//2",
+  "expected": "(//2)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with integers",
+  "input": "7>\n//?\\n",
+  "expected": "7 > (//?\\n)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with integers",
+  "input": "//2 + 1",
+  "expected": "(//2) + 1",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with integers",
+  "input": "&(Mod.foo/1)",
+  "expected": "&Mod.foo/1",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with integers",
+  "input": "&(Mod.++/1)",
+  "expected": "&Mod.++/1",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with integers",
+  "input": "& Mod.foo/bar",
+  "expected": "&(Mod.foo() / bar)",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with integers",
+  "input": "&(1 + 2).foo/1",
+  "expected": "&(1 + 2).foo/1",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with integers",
+  "input": "&my_function.foo.bar/3",
+  "expected": "&my_function.foo.bar/3",
+  "width": 10
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with keywords",
+  "input": "foo when bar: :baz",
+  "expected": "foo when bar: :baz",
+  "width": 98
+ },
+ {
+  "file": "operators_test.exs",
+  "name": "with keywords",
+  "input": "foo when one: :two, three: :four",
+  "expected": "foo\nwhen one: :two,\n     three: :four\n",
+  "width": 20
+ }
+]

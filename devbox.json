@@ -1,0 +1,11 @@
+{
+  "packages": ["rustup@1.29.0","clang@latest","wasmtime@latest","dprint@latest","wabt@latest","git@latest"],
+  "env": {
+    "CARGO_HOME": "$DEVBOX_PROJECT_ROOT/.cargo-home",
+    "RUSTUP_HOME": "$DEVBOX_PROJECT_ROOT/.rustup-home",
+    "TMPDIR": "$DEVBOX_PROJECT_ROOT/tmp",
+    "NIX_HARDENING_ENABLE": "",
+    "CFLAGS_wasm32_unknown_unknown": "-I$DEVBOX_PROJECT_ROOT/sysroot"
+  },
+  "shell": {"init_hook": ["mkdir -p $TMPDIR $CARGO_HOME $RUSTUP_HOME"]}
+}
