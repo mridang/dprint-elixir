@@ -144,6 +144,8 @@ pub struct Clause {
     pub guard: Option<Box<Ast>>,
     /// Position of the `when` operator when there is a guard.
     pub when_pos: Option<Pos>,
+    /// The `newlines` of the `when` operator, counted as for binary operators.
+    pub when_newlines: u32,
     pub body: Vec<Ast>,
 }
 
@@ -998,9 +1000,11 @@ impl<'a> Conv<'a> {
         let mut args = Vec::new();
         let mut guard = None;
         let mut when_pos = None;
+        let mut when_newlines = 0;
         if let Some(left) = n.child_by_field_name("left") {
             let (args_node, guard_node) = if left.kind() == "binary_operator" {
                 when_pos = Some(self.pos(field(left, "operator")?.start_byte()));
+                when_newlines = self.operator_newlines(field(left, "left")?, field(left, "operator")?, field(left, "right")?);
                 (field(left, "left")?, Some(field(left, "right")?))
             } else {
                 (left, None)
@@ -1018,7 +1022,7 @@ impl<'a> Conv<'a> {
             Some(b) => self.exprs(&content(b))?,
             None => Vec::new(),
         };
-        Ok(Clause { meta, args, guard, when_pos, body })
+        Ok(Clause { meta, args, guard, when_pos, when_newlines, body })
     }
 }
 
@@ -1348,6 +1352,20 @@ mod tests {
     fn map_accepts_bare_entries() {
         let Ast::Map { items, .. } = parse_ok("%{hello, foo}") else { panic!("not a map") };
         assert_eq!(items.len(), 2);
+    }
+
+    #[test]
+    fn guard_counts_line_breaks_before_when() {
+        let Ast::Call { do_block: Some(block), .. } = parse_ok("case x do\n  a\n  when b -> c\nend") else {
+            panic!("not a case block")
+        };
+        let Body::Clauses(clauses) = &block.sections[0].body else { panic!("no clauses") };
+        assert_eq!(clauses[0].when_newlines, 1);
+        let Ast::Call { do_block: Some(block), .. } = parse_ok("case x do\n  a when b -> c\nend") else {
+            panic!("not a case block")
+        };
+        let Body::Clauses(clauses) = &block.sections[0].body else { panic!("no clauses") };
+        assert_eq!(clauses[0].when_newlines, 0);
     }
 
     #[test]

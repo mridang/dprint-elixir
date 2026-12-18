@@ -406,6 +406,12 @@ fn block(m: &AstMeta, body: &Body) -> Res<Q> {
         (None, Body::Exprs(exprs)) => Ok(Q::node("__block__", Meta(Vec::new()), exprs_q(exprs)?)),
         (Some(c), Body::Exprs(exprs)) => match exprs.as_slice() {
             [] => Ok(Q::node("__block__", meta(vec![parens_entry(c, m.pos), at(m.pos)]), Vec::new())),
+            // `(unquote_splicing(x))` stays a block, as the parser builds it.
+            [one @ Ast::Call { callee: Callee::Local(name), args, do_block: None, .. }]
+                if name == "unquote_splicing" && args.len() == 1 =>
+            {
+                Ok(Q::node("__block__", meta(vec![closing(Some(c)), at(m.pos)]), vec![expr(one)?]))
+            }
             [one] => {
                 let mut q = expr(one)?;
                 prepend(&mut q, parens_entry(c, m.pos).remove(0))?;
@@ -537,7 +543,7 @@ fn clause(c: &Clause) -> Res<Q> {
     if let Some(guard) = &c.guard {
         let when_pos = c.when_pos.unwrap_or(guard.meta().pos);
         args.push(expr(guard)?);
-        args = vec![Q::node("when", meta(vec![at(when_pos)]), args)];
+        args = vec![Q::node("when", meta(vec![newlines(c.when_newlines), at(when_pos)]), args)];
     }
     let body = match c.body.as_slice() {
         [] => Q::literal(meta(vec![at(c.meta.pos)]), Q::Atom("nil".into())),
