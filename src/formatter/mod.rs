@@ -56,7 +56,7 @@ impl Default for State {
 }
 
 /// An arity in `locals_without_parens`: `:*` (any) or a fixed number.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 pub enum Arity {
     Any,
     N(usize),
