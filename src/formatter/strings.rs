@@ -425,14 +425,16 @@ pub fn integer_to_algebra(text: &str, state: &State) -> Doc {
     } else {
         insert_underscores(text)
     };
-    colored(string(&formatted), "number", state)
+    // Elixir colors the number's binary, which is measured in bytes, not graphemes.
+    colored(string_with_length(&formatted, formatted.len()), "number", state)
 }
 
 /// `float_to_algebra/2`. `text` is the source token of the float.
 pub fn float_to_algebra(text: &str, state: &State) -> Doc {
     let (int_part, decimal_part) = text.split_once('.').unwrap_or((text, ""));
     let formatted = format!("{}.{}", insert_underscores(int_part), decimal_part.to_lowercase());
-    colored(string(&formatted), "number", state)
+    // Elixir colors the number's binary, which is measured in bytes, not graphemes.
+    colored(string_with_length(&formatted, formatted.len()), "number", state)
 }
 
 /// `insert_underscores/1`.
@@ -500,5 +502,15 @@ mod atom_tests {
         assert_eq!(inspect_remote_call("nonode@nohost"), "\"nonode@nohost\"");
         assert_eq!(inspect_remote_call("+"), "+");
         assert_eq!(inspect_remote_call("b\\xE2\\x82"), "\"b\\xE2\\x82\"");
+    }
+
+    #[test]
+    fn integer_literals_are_measured_in_bytes() {
+        let src = "defmodule M do\n  def main do\n    :ok = IO.warn([?é, \" and text\"], [])\n  end\nend\n";
+        let got = crate::format::format_string(src, 40).unwrap();
+        assert_eq!(
+            got,
+            "defmodule M do\n  def main do\n    :ok =\n      IO.warn([?é, \" and text\"], [])\n  end\nend"
+        );
     }
 }
