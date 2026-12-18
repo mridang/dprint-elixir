@@ -331,6 +331,14 @@ fn build(ast: &Ast) -> Res<Q> {
         ),
 
         // `&1` is a capture of an argument position: the parser keeps the bare integer, not a literal.
+        // `@Foo.Bar` is `(@Foo).Bar`: the attribute binds tighter than the dot.
+        Ast::Unary { meta: m, op, operand } if op == "@" && matches!(operand.as_ref(), Ast::Alias { segments, .. } if segments.len() > 1) => {
+            let Ast::Alias { segments, meta: alias_meta } = operand.as_ref() else { unreachable!("guarded above") };
+            let head = Q::node("@", meta(vec![at(m.pos)]), vec![Q::node("__aliases__", meta(vec![vec![kv("last", at_kw(alias_meta.last.unwrap_or(alias_meta.pos)))], at(alias_meta.pos)]), vec![Q::Atom(segments[0].clone())])]);
+            let mut args = vec![head];
+            args.extend(segments[1..].iter().map(|s| Q::Atom(s.clone())));
+            Q::node("__aliases__", meta(vec![at(m.pos)]), args)
+        }
         Ast::Unary { meta: m, op, operand } => match (op.as_str(), operand.as_ref()) {
             ("&", Ast::Integer { meta: int }) => {
                 Q::node(op, meta(vec![at(m.pos)]), vec![Q::Integer(int.token.clone().unwrap_or_default())])
@@ -374,7 +382,45 @@ fn block(m: &AstMeta, body: &Body) -> Res<Q> {
     }
 }
 
+/// The expression inside a single pair of parentheses, or the expression itself.
+fn unparenthesised(ast: &Ast) -> &Ast {
+    match ast {
+        Ast::Block { body: Body::Exprs(exprs), .. } if exprs.len() == 1 => unparenthesised(&exprs[0]),
+        other => other,
+    }
+}
+
+/// `expr.Name` without parens is an alias chain, so the parser builds `__aliases__` (the head
+/// is the expression, or the segments of an alias). A unary operator written before an alias
+/// chain takes the whole chain, as in `&(Foo).Bar` and `&Foo.Bar`, but `@` binds to its
+/// operand alone, so `@Foo.Bar` is `(@Foo).Bar`.
+fn alias_chain(m: &AstMeta, callee: &Callee, args: &[Ast], do_block: Option<&DoBlock>) -> Res<Option<Q>> {
+    let Callee::Remote { target, name, .. } = callee else { return Ok(None) };
+    let Ast::Alias { segments, .. } = name.as_ref() else { return Ok(None) };
+    let [segment] = segments.as_slice() else { return Ok(None) };
+    if !args.is_empty() || do_block.is_some() || m.closing.is_some() {
+        return Ok(None);
+    }
+    if let Ast::Alias { segments: head, .. } = unparenthesised(target) {
+        let atoms = head.iter().chain([segment]).map(|s| Q::Atom(s.clone())).collect();
+        return Ok(Some(Q::node("__aliases__", meta(vec![at(m.pos)]), atoms)));
+    }
+    if let Ast::Unary { meta: op_meta, op, operand } = target.as_ref() {
+        if let (true, Ast::Alias { meta: alias_meta, segments: head }) = (op != "@", unparenthesised(operand)) {
+            let joined = Ast::Alias {
+                meta: AstMeta { last: Some(name.meta().pos), ..alias_meta.clone() },
+                segments: head.iter().chain([segment]).cloned().collect(),
+            };
+            return Ok(Some(Q::node(op, meta(vec![at(op_meta.pos)]), vec![expr(&joined)?])));
+        }
+    }
+    Ok(Some(Q::node("__aliases__", meta(vec![at(m.pos)]), vec![expr(target)?, Q::Atom(segment.clone())])))
+}
+
 fn call(m: &AstMeta, callee: &Callee, args: &[Ast], do_block: Option<&DoBlock>) -> Res<Q> {
+    if let Some(q) = alias_chain(m, callee, args, do_block)? {
+        return Ok(q);
+    }
     let mut qargs = exprs_q(args)?;
     if let Some(d) = do_block {
         qargs.push(Q::List(do_pairs(d)?));
@@ -982,6 +1028,24 @@ mod tests {
             conv("?a"),
             lit(vec![("token", s("?a")), ("line", i(1)), ("column", i(1))], Q::Integer("97".into()))
         );
+    }
+
+    #[test]
+    fn attribute_binds_tighter_than_the_dot_in_alias_chains() {
+        let Q::Node { form, args: Args::List(parts), .. } = conv("@Foo.Baz") else { panic!("not an alias chain") };
+        assert_eq!(form.atom_name(), Some("__aliases__"));
+        let [Q::Node { form: attr, .. }, Q::Atom(last)] = parts.as_slice() else { panic!("unexpected parts") };
+        assert_eq!(attr.atom_name(), Some("@"));
+        assert_eq!(last, "Baz");
+    }
+
+    #[test]
+    fn unary_operator_takes_the_whole_alias_chain_after_parenthesised_head() {
+        let Q::Node { form, args: Args::List(parts), .. } = conv("&(Foo).Bar") else { panic!("not a call") };
+        assert_eq!(form.atom_name(), Some("&"));
+        let [Q::Node { form: chain, args: Args::List(atoms), .. }] = parts.as_slice() else { panic!("no alias") };
+        assert_eq!(chain.atom_name(), Some("__aliases__"));
+        assert_eq!(atoms, &vec![Q::Atom("Foo".into()), Q::Atom("Bar".into())]);
     }
 
     #[test]
