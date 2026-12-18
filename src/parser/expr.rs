@@ -141,7 +141,13 @@ impl Parser {
             }
         }
         match self.peek_ahead(k) {
-            Some(next) => !matches!(&next.tok, Tok::Punct(p) if matches!(p.as_str(), ";" | ")" | "]" | "}" | ">>" | "," | "end" | "do" | "->")) && !matches!(next.tok, Tok::Op(OpKind::StabOp, _)),
+            // A token that cannot begin an operand leaves the operator nullary: a closer, a separator,
+            // a dot, or an operator that only ever joins two operands.
+            Some(next) => {
+                !matches!(&next.tok, Tok::Punct(p) if matches!(p.as_str(), ";" | ")" | "]" | "}" | ">>" | "," | "end" | "do" | "->" | "."))
+                    && !matches!(next.tok, Tok::Op(OpKind::StabOp, _))
+                    && (starts_unary(&next.tok) || matches!(next.tok, Tok::Op(OpKind::RangeOp | OpKind::EllipsisOp, _)) || binary_precedence(&next.tok).is_none())
+            }
             None => false,
         }
     }
@@ -233,5 +239,15 @@ mod tests {
     #[test]
     fn an_ellipsis_before_a_newline_is_nullary() {
         assert_eq!(sexp(&one("...\na")), "(__block__ (...) a)");
+    }
+
+    #[test]
+    fn a_nullary_ellipsis_before_a_binary_only_operator_is_its_left_side() {
+        assert_eq!(sexp(&one("... not in a")), "(not (in (...) a))");
+    }
+
+    #[test]
+    fn a_prefix_operator_before_a_nullary_range_takes_it_as_its_operand() {
+        assert_eq!(sexp(&one("@ ..")), "(@ (..))");
     }
 }
