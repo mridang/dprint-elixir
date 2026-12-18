@@ -75,3 +75,35 @@ fn elixir_formatter_matches_mix_format_corpus() {
         println!("  failing: {f}");
     }
 }
+
+mod support;
+
+/// Every oracle input, read from `ORACLE_DIR/input`, in numeric order. Empty when `ORACLE_DIR` is unset.
+fn oracle_inputs() -> Vec<String> {
+    let Some(dir) = std::env::var_os("ORACLE_DIR") else {
+        return Vec::new();
+    };
+    let input_dir = Path::new(&dir).join("input");
+    let mut cases: Vec<(usize, String)> = fs::read_dir(&input_dir)
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| entry.ok().map(|e| e.file_name().to_string_lossy().into_owned()))
+        .filter_map(|name| Some((name.strip_suffix(".ex")?.parse::<usize>().ok()?, name)))
+        .collect();
+    cases.sort_by_key(|(n, _)| *n);
+    cases.iter().map(|(_, name)| fs::read_to_string(input_dir.join(name)).unwrap()).collect()
+}
+
+#[test]
+fn oracle_inputs_never_panic_or_hang_when_truncated() {
+    let inputs = oracle_inputs();
+    let refs: Vec<&str> = inputs.iter().map(String::as_str).collect();
+    support::assert_no_panic_or_hang(&refs, 2);
+}
+
+#[test]
+fn oracle_outputs_are_idempotent() {
+    let inputs = oracle_inputs();
+    let refs: Vec<&str> = inputs.iter().map(String::as_str).collect();
+    support::assert_idempotent(&refs);
+}

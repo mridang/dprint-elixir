@@ -29,3 +29,19 @@ fn elixir_formatter_fixtures() {
     for (f, (p, t)) in &pass { println!("{f}: {p}/{t}"); }
     println!("TOTAL {p}/{t}");
 }
+
+mod support;
+
+#[test]
+fn fixture_inputs_never_panic_or_hang_when_truncated() {
+    let cases: Vec<Value> = serde_json::from_str(include_str!("fixtures/elixir_formatter.json")).unwrap();
+    let inputs: Vec<&str> = cases.iter().map(|c| c["input"].as_str().unwrap()).collect();
+    support::assert_no_panic_or_hang(&inputs, 4);
+}
+
+#[test]
+fn fixture_outputs_are_idempotent() {
+    let cases: Vec<Value> = serde_json::from_str(include_str!("fixtures/elixir_formatter.json")).unwrap();
+    let inputs: Vec<&str> = cases.iter().map(|c| c["input"].as_str().unwrap()).collect();
+    support::assert_idempotent(&inputs);
+}
