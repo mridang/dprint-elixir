@@ -152,7 +152,7 @@ impl Parser {
             return Ok(Q::node("%{}", meta, vec![]));
         }
         if self.at_kw() {
-            let pairs = self.kw_list(Cx::CONTAINER)?;
+            let pairs = self.map_kw_data()?;
             let close = self.expect_close("}")?;
             return Ok(map_node(&open, &close, pairs));
         }
@@ -182,13 +182,23 @@ impl Parser {
                 break;
             }
             if self.at_kw() {
-                pairs.extend(self.kw_list(Cx::CONTAINER)?);
+                pairs.extend(self.map_kw_data()?);
                 break;
             }
             key = self.expr(0, Cx::CONTAINER)?;
         }
         let close = self.expect_close("}")?;
         Ok(map_node(&open, &close, pairs))
+    }
+
+    /// `kw_data` in a map: keyword pairs that may end in one comma before the closing brace.
+    fn map_kw_data(&mut self) -> Res<Vec<Q>> {
+        let pairs = self.kw_list(Cx::CONTAINER)?;
+        if self.at_punct(",") {
+            self.bump();
+            self.eat_eol();
+        }
+        Ok(pairs)
     }
 
     /// Consumes a `|` that separates a map base from its updates.
@@ -227,7 +237,7 @@ impl Parser {
                 break;
             }
             if self.at_kw() {
-                pairs.extend(self.kw_list(Cx::CONTAINER)?);
+                pairs.extend(self.map_kw_data()?);
                 break;
             }
             let key = self.expr(ABOVE_PIPE, Cx::CONTAINER)?;
@@ -272,3 +282,18 @@ fn with_assoc(key: Q, assoc: &Token) -> Q {
     }
 }
 
+
+#[cfg(test)]
+mod tests {
+    use super::super::{one, sexp};
+
+    #[test]
+    fn map_keywords_may_end_in_a_comma() {
+        assert_eq!(sexp(&one("%{a: 1,}")), "(%{} {(__block__ a) (__block__ 1)})");
+    }
+
+    #[test]
+    fn map_keywords_after_pairs_may_end_in_a_comma() {
+        assert_eq!(sexp(&one("%{:b => 2, a: 1,}")), "(%{} {(__block__ b) (__block__ 2)} {(__block__ a) (__block__ 1)})");
+    }
+}
