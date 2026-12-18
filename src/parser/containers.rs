@@ -100,7 +100,8 @@ impl Parser {
                 return Ok((items, close));
             }
             if self.at_kw() {
-                items.extend(self.kw_list(Cx::CONTAINER)?);
+                // `container_args_base ',' kw_data`: a bitstring's keyword pairs are one list item.
+                items.push(Q::List(self.kw_list(Cx::CONTAINER)?));
             } else {
                 items.push(self.expr(0, Cx::CONTAINER)?.q);
             }
@@ -338,5 +339,10 @@ mod tests {
     #[test]
     fn pipe_before_a_looser_operator_is_part_of_the_key() {
         assert_eq!(sexp(&one("%{x | a :: b => 1}")), "(%{} {(:: (| x a) b) (__block__ 1)})");
+    }
+
+    #[test]
+    fn bitstring_keyword_pairs_are_one_list_item() {
+        assert_eq!(sexp(&one("<<a, k: 1>>")), "(<<>> a [{(__block__ k) (__block__ 1)}])");
     }
 }

@@ -137,6 +137,10 @@ impl Parser {
 
     /// The first argument of a clause expression, with the `do`-block flag of a block item.
     fn clause_args(&mut self) -> Res<(Vec<Q>, Class)> {
+        // `call_args_no_parens_kw`: a clause head may open with keyword pairs.
+        if self.at_kw() {
+            return Ok((vec![Q::List(self.kw_list(Cx::ARG_FIRST)?)], Class::Matched));
+        }
         let first = self.expr(0, Cx::TOP)?;
         if first.class == Class::NoParens {
             return Ok((vec![first.q], Class::NoParens));
@@ -340,5 +344,13 @@ mod tests {
     #[test]
     fn a_group_holding_an_arrow_is_an_expression_not_a_clause_head() {
         assert_eq!(sexp(&one("((a, b -> 1) -> 2)")), "(__block__ [(-> [(__block__ [(-> [a b] (__block__ 1))])] (__block__ 2))])");
+    }
+}
+
+#[cfg(test)]
+mod keyword_head_tests {
+    #[test]
+    fn a_clause_head_may_open_with_keyword_pairs() {
+        assert!(super::super::parse("case x do\n  file: {a, b} -> 1\nend").is_ok());
     }
 }
