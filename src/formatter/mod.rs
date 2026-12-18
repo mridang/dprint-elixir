@@ -897,7 +897,7 @@ fn unless_migration(form: &Q, meta: &Meta, list: &[Q]) -> Option<Q> {
             let if_call = Q::node("if", meta2.clone(), vec![rhs[0].clone()]);
             let negated = if matches!(left, Q::Node { form, .. } if is_atom(form, "|>")) {
                 let kernel_bang = Q::Node {
-                    form: Box::new(Q::node(".", Meta::default(), vec![Q::Atom("Kernel".into()), Q::Atom("!".into())])),
+                    form: Box::new(Q::node(".", Meta::default(), vec![Q::Atom("Elixir.Kernel".into()), Q::Atom("!".into())])),
                     meta: Meta(vec![("closing".into(), MetaValue::Kw(Meta::default()))]),
                     args: Args::List(Vec::new()),
                 };
