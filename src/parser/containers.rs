@@ -67,6 +67,10 @@ impl Parser {
         let open = self.expect_punct("{")?;
         let open = self.with_eol(open);
         let (items, close) = self.container_args_braced(&open)?;
+        // `tuple -> open_curly kw_data '}'` in elixir_parser.yrl: a keyword list alone is refused.
+        if let [Q::List(_)] = items.as_slice() {
+            return Err(format!("{}:{}: unexpected keyword list inside tuple", open.line, open.column));
+        }
         let mut meta = newlines_pair(&open, &close);
         meta.0.extend(token_meta(&open).0);
         if let [a, b] = items.as_slice() {
