@@ -1166,6 +1166,10 @@ impl<'a> Conv<'a> {
                 meta.open = Some(self.pos(args_node.start_byte()));
             }
             args = self.items(args_node, false)?;
+            // Parentheses holding only newlines are an empty head, as `()` is.
+            if matches!(args.as_slice(), [Ast::Block { body: Body::Exprs(xs), .. }] if xs.is_empty()) {
+                args.clear();
+            }
             if let Some(g) = guard_node {
                 guard = Some(Box::new(self.expr(g)?));
             }
@@ -1349,6 +1353,12 @@ mod tests {
     fn name_starting_with_in_is_not_the_in_operator() {
         assert_eq!(crate::format::format_string("invalid_keys\n", 98).unwrap(), "invalid_keys");
         assert_eq!(crate::format::format_string("foo do\n  a ->\n    b\n\n  invalid ->\n    invalid\nend\n", 98).unwrap(), "foo do\n  a ->\n    b\n\n  invalid ->\n    invalid\nend");
+    }
+
+    #[test]
+    fn parentheses_holding_only_newlines_are_an_empty_clause_head() {
+        assert_eq!(crate::format::format_string("fn (\n) -> 1 end\n", 98).unwrap(), "fn -> 1 end");
+        assert_eq!(crate::format::format_string("fn (\n\n) when x -> 1 end\n", 98).unwrap(), "fn () when x -> 1 end");
     }
 
     #[test]
