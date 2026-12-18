@@ -14,6 +14,17 @@ fn elixir_formatter_fixtures() {
         e.1 += 1;
         if ok { e.0 += 1; }
     }
+    if let Some(dir) = std::env::var_os("FAILURES_DIR") {
+        let mut report = String::new();
+        for c in &cases {
+            let expected = c["expected"].as_str().unwrap().trim();
+            let got = format_string(c["input"].as_str().unwrap(), c["width"].as_u64().unwrap() as usize);
+            if got.as_deref() != Ok(expected) {
+                report.push_str(&format!("=== {} :: {}\n--- input\n{}\n--- expected\n{}\n--- got\n{}\n", c["file"].as_str().unwrap(), c["name"].as_str().unwrap(), c["input"].as_str().unwrap(), expected, got.unwrap_or_else(|e| format!("ERR {e}"))));
+            }
+        }
+        std::fs::write(std::path::Path::new(&dir).join("fixture_failures.txt"), report).unwrap();
+    }
     let (p, t) = pass.values().fold((0, 0), |a, v| (a.0 + v.0, a.1 + v.1));
     for (f, (p, t)) in &pass { println!("{f}: {p}/{t}"); }
     println!("TOTAL {p}/{t}");

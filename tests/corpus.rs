@@ -51,6 +51,15 @@ fn elixir_formatter_matches_mix_format_corpus() {
         if expected.is_some() && got.as_deref() == Ok(expected.as_deref().unwrap()) {
             pass += 1;
         } else {
+            if let Some(dir) = std::env::var_os("FAILURES_DIR") {
+                let report = format!(
+                    "=== {label}\n--- expected\n{}\n--- got\n{}\n",
+                    expected.clone().unwrap_or_default(),
+                    got.clone().unwrap_or_else(|e| format!("ERR {e}"))
+                );
+                let path = Path::new(&dir).join(format!("corpus_{n}.txt"));
+                let _ = fs::write(path, report);
+            }
             failures.push(label);
         }
     }
