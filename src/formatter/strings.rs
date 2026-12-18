@@ -22,43 +22,88 @@ const OPERATORS: &[&str] = &[
     "---", "*", "/", "**", ".", "//",
 ];
 
-/// The class of an atom name, following the ASCII path of `Macro.classify_atom/1`.
-pub fn classify_atom(name: &str) -> AtomClass {
-    if NOT_CALLABLE.contains(&name) {
-        return AtomClass::Unquoted;
-    }
-    if QUOTED_OPERATORS.contains(&name) {
-        return AtomClass::Quoted;
-    }
-    if OPERATORS.contains(&name) {
-        return AtomClass::Unquoted;
-    }
-    if is_identifier(name) {
-        return AtomClass::Identifier;
-    }
-    if is_alias(name) {
-        return AtomClass::Alias;
-    }
-    AtomClass::Quoted
+/// Elixir's `inner_classify/1` in `lib/elixir/lib/macro.ex`, which `Macro.classify_atom/1` and
+/// `Macro.inspect_atom/2` build on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Inner {
+    NotCallable,
+    UnquotedOperator,
+    QuotedOperator,
+    Identifier,
+    Alias,
+    Other,
 }
 
+fn inner_classify(name: &str) -> Inner {
+    if NOT_CALLABLE.contains(&name) {
+        return Inner::NotCallable;
+    }
+    if QUOTED_OPERATORS.contains(&name) {
+        return Inner::QuotedOperator;
+    }
+    if OPERATORS.contains(&name) {
+        return Inner::UnquotedOperator;
+    }
+    if is_identifier(name) {
+        return Inner::Identifier;
+    }
+    if is_elixir_alias(name) {
+        return Inner::Alias;
+    }
+    // A single alias (`Basics`) and an identifier with `@` (`nonode@nohost`) tokenize as
+    // something other than a plain identifier, so they are not callable.
+    if is_alias_piece(name) || is_identifier_with_at(name) {
+        return Inner::NotCallable;
+    }
+    Inner::Other
+}
+
+/// The class of an atom name, as `Macro.classify_atom/1` reports it.
+pub fn classify_atom(name: &str) -> AtomClass {
+    match inner_classify(name) {
+        Inner::Alias => AtomClass::Alias,
+        Inner::Identifier => AtomClass::Identifier,
+        Inner::UnquotedOperator | Inner::NotCallable => AtomClass::Unquoted,
+        Inner::QuotedOperator | Inner::Other => AtomClass::Quoted,
+    }
+}
+
+fn is_identifier_start(c: char) -> bool {
+    c == '_' || (c.is_alphabetic() && !c.is_uppercase())
+}
+
+fn is_identifier_rest(c: char) -> bool {
+    c == '_' || c.is_alphanumeric()
+}
+
+/// `foo`, `foo?`, `foo!`, `_foo`, with unicode letters.
 fn is_identifier(name: &str) -> bool {
     let body = name.strip_suffix(['?', '!']).unwrap_or(name);
     let mut chars = body.chars();
-    match chars.next() {
-        Some(c) if c.is_ascii_lowercase() || c == '_' => {}
-        _ => return false,
-    }
-    chars.all(|c| c.is_ascii_alphanumeric() || c == '_') && !body.is_empty()
+    matches!(chars.next(), Some(c) if is_identifier_start(c)) && chars.all(is_identifier_rest)
 }
 
-fn is_alias(name: &str) -> bool {
-    !name.is_empty()
-        && name.split('.').all(|piece| {
-            let mut chars = piece.chars();
-            matches!(chars.next(), Some(c) if c.is_ascii_uppercase())
-                && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
-        })
+/// `Foo` or `Foo.Bar` pieces, which `valid_alias_piece?/1` accepts after `Elixir`.
+fn is_alias_piece(piece: &str) -> bool {
+    let mut chars = piece.chars();
+    matches!(chars.next(), Some(c) if c.is_ascii_uppercase()) && chars.all(is_identifier_rest)
+}
+
+/// `Elixir`, `Elixir.Foo`, `Elixir.Foo.Bar`.
+fn is_elixir_alias(name: &str) -> bool {
+    match name.strip_prefix("Elixir") {
+        Some("") => true,
+        Some(rest) => rest.strip_prefix('.').is_some_and(|pieces| pieces.split('.').all(is_alias_piece)),
+        None => false,
+    }
+}
+
+/// `nonode@nohost`: an identifier whose characters include `@`.
+fn is_identifier_with_at(name: &str) -> bool {
+    let mut chars = name.chars();
+    matches!(chars.next(), Some(c) if is_identifier_start(c))
+        && name.contains('@')
+        && chars.all(|c| is_identifier_rest(c) || c == '@')
 }
 
 /// `Code.Identifier.escape/2` for the quote character `"`.
@@ -91,10 +136,10 @@ pub fn inspect_atom_key(name: &str) -> String {
 
 /// `Macro.inspect_atom(:remote_call, atom)`: the name of a remote call.
 pub fn inspect_remote_call(name: &str) -> String {
-    match classify_atom(name) {
-        AtomClass::Identifier | AtomClass::Unquoted if !name.is_empty() => name.to_string(),
-        AtomClass::Alias => format!("\"{name}\""),
-        _ => format!("\"{}\"", escape_identifier(name, '"')),
+    match inner_classify(name) {
+        Inner::Identifier | Inner::UnquotedOperator | Inner::QuotedOperator => name.to_string(),
+        Inner::NotCallable | Inner::Alias => format!("\"{name}\""),
+        Inner::Other => format!("\"{}\"", escape_identifier(name, '"')),
     }
 }
 
@@ -407,4 +452,28 @@ fn do_insert_underscores(acc: String, rest: &str) -> String {
         rest = tail;
     }
     acc
+}
+
+#[cfg(test)]
+mod atom_tests {
+    use super::*;
+
+    #[test]
+    fn classify_atom_matches_macro_classify_atom() {
+        assert_eq!(classify_atom("Basics"), AtomClass::Unquoted);
+        assert_eq!(classify_atom("nonode@nohost"), AtomClass::Unquoted);
+        assert_eq!(classify_atom("Elixir.Foo"), AtomClass::Alias);
+        assert_eq!(classify_atom("Foo.Bar"), AtomClass::Quoted);
+        assert_eq!(classify_atom("foo bar"), AtomClass::Quoted);
+        assert_eq!(classify_atom("foo?"), AtomClass::Identifier);
+        assert_eq!(classify_atom("+"), AtomClass::Unquoted);
+    }
+
+    #[test]
+    fn remote_call_names_are_quoted_unless_callable() {
+        assert_eq!(inspect_remote_call("fun"), "fun");
+        assert_eq!(inspect_remote_call("Baz"), "\"Baz\"");
+        assert_eq!(inspect_remote_call("nonode@nohost"), "\"nonode@nohost\"");
+        assert_eq!(inspect_remote_call("+"), "+");
+    }
 }
