@@ -92,7 +92,7 @@ pub fn build_no_parens(callee: Callee, mut args: Vec<Q>, block: Option<DoBlock>)
     if !block_args.is_empty() {
         args.push(Q::List(block_args));
     }
-    let (form, meta, _) = build_call(callee, Vec::new());
+    let (form, meta, args) = build_call(callee, args);
     let mut out = block_meta;
     out.0.extend(meta.0);
     Q::Node { form: Box::new(form), meta: out, args: Args::List(args) }
@@ -249,4 +249,22 @@ impl Parser {
         self.peek_tok().is_some_and(starts_argument)
     }
 
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::one;
+    use crate::quoted::{Q, MetaValue};
+
+    #[test]
+    fn operator_identifier_with_one_argument_is_ambiguous() {
+        let Q::Node { meta, .. } = one("x -1") else { panic!("expected a call") };
+        assert_eq!(meta.get("ambiguous_op"), Some(&MetaValue::Nil));
+    }
+
+    #[test]
+    fn operator_identifier_in_a_no_parens_call_is_ambiguous() {
+        let Q::Node { meta, .. } = one("mod -13") else { panic!("expected a call") };
+        assert_eq!(meta.get("ambiguous_op"), Some(&MetaValue::Nil));
+    }
 }

@@ -113,3 +113,30 @@ pub fn interpolation_form(tokens: &[Token], line: u32, column: u32) -> Res<Q> {
 pub fn is_eol(tok: &Tok) -> bool {
     matches!(tok, Tok::Punct(p) if p == "eol")
 }
+
+/// A compact s-expression of a quoted form, for the parser's unit tests: `(form arg ...)`, with a
+/// variable or an atom as its name.
+#[cfg(test)]
+pub(crate) fn sexp(q: &Q) -> String {
+    match q {
+        Q::Node { form, args: crate::quoted::Args::List(items), .. } => {
+            let mut parts = vec![sexp(form)];
+            parts.extend(items.iter().map(sexp));
+            format!("({})", parts.join(" "))
+        }
+        Q::Node { form, .. } => sexp(form),
+        Q::Atom(a) => a.clone(),
+        Q::Integer(t) => t.clone(),
+        other => format!("{other:?}"),
+    }
+}
+
+/// The single expression of a source text, without its file block.
+#[cfg(test)]
+pub(crate) fn one(src: &str) -> Q {
+    let (q, _) = parse(src).expect("the source parses");
+    match q {
+        Q::Node { form, args: crate::quoted::Args::List(mut items), .. } if matches!(*form, Q::Atom(ref a) if a == "__block__") && items.len() == 1 => items.remove(0),
+        other => other,
+    }
+}

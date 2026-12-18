@@ -107,6 +107,8 @@ impl Parser {
             let operand = self.expr(operand_min, cx)?;
             let ex = build_unary(op, operand);
             if matches!(tok.tok, Tok::Op(OpKind::AtOp, _)) {
+                // `bracket_at_expr`: one bracket argument of its own, applied to the attribute.
+                let ex = if self.at_punct("[") { Ex { q: self.bracket_access(ex.q)?, class: Class::Matched } } else { ex };
                 return self.postfix(ex, min, cx);
             }
             return Ok(ex);

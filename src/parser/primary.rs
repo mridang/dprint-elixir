@@ -15,6 +15,15 @@ fn alias_meta(tok: &Token) -> Meta {
     m
 }
 
+/// `build_dot/3`'s identifier metadata: the quote of a quoted name as `delimiter`, then the location.
+fn dot_id_meta(tok: &Token) -> Meta {
+    let mut meta = loc(tok.line, tok.column);
+    if let Some(delim) = &tok.meta.delimiter {
+        meta.0.insert(0, kv("delimiter", MetaValue::Str(delim.clone())));
+    }
+    meta
+}
+
 impl Parser {
     /// A primary expression, then its postfix forms that bind at least as tightly as `min`.
     pub fn primary(&mut self, min: u32, cx: Cx) -> Res<Ex> {
@@ -54,8 +63,13 @@ impl Parser {
                 self.bump();
                 let callee = Callee::Ident { name: name.clone(), at: tok.clone(), op: false };
                 let base = build_identifier(callee);
-                let access = self.bracket_access(base)?;
-                Ex { q: access, class: Class::Matched }
+                // Under `@` the bracket belongs to the attribute, so the operand leaves it alone.
+                if min > DOT_PREC {
+                    Ex { q: base, class: Class::Matched }
+                } else {
+                    let access = self.bracket_access(base)?;
+                    Ex { q: access, class: Class::Matched }
+                }
             }
             Tok::Alias(name) => {
                 self.bump();
@@ -198,23 +212,18 @@ impl Parser {
             }
             Tok::BracketIdentifier(name) => {
                 self.bump();
-                let id = Callee::Dot { dot: dot.clone(), id: loc(tok.line, tok.column), left: left.q, name: name.clone() };
+                let id = Callee::Dot { dot: dot.clone(), id: dot_id_meta(&tok), left: left.q, name: name.clone() };
                 let base = build_identifier(id);
                 Ok(Ex { q: self.bracket_access(base)?, class: Class::Matched })
             }
             Tok::ParenIdentifier(name) => {
                 self.bump();
-                let callee = Callee::Dot { dot, id: loc(tok.line, tok.column), left: left.q, name: name.clone() };
-                let mut ex = self.paren_call(callee, cx)?;
-                if let (Some(delim), Q::Node { meta, .. }) = (tok.meta.delimiter.clone(), &mut ex.q) {
-                    let at = usize::from(meta.0.first().is_some_and(|(k, _)| k == "closing"));
-                    meta.0.insert(at, kv("delimiter", MetaValue::Str(delim)));
-                }
-                Ok(ex)
+                let callee = Callee::Dot { dot, id: dot_id_meta(&tok), left: left.q, name: name.clone() };
+                self.paren_call(callee, cx)
             }
             Tok::Identifier(name) | Tok::OpIdentifier(name) | Tok::DoIdentifier(name) => {
                 self.bump();
-                let callee = Callee::Dot { dot, id: loc(tok.line, tok.column), left: left.q, name: name.clone() };
+                let callee = Callee::Dot { dot, id: dot_id_meta(&tok), left: left.q, name: name.clone() };
                 let op = matches!(tok.tok, Tok::OpIdentifier(_));
                 if op {
                     let (args, class) = self.no_parens_args()?;
@@ -424,5 +433,31 @@ impl Parser {
         }
         let clauses = super::blocks::collect_stab(items);
         Ok(handle_literal(Q::List(clauses), open, newlines_pair(open, close)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{one, sexp};
+
+    #[test]
+    fn at_takes_one_bracket_of_its_own() {
+        assert_eq!(sexp(&one("@x[1]")), "((. Elixir.Access get) (@ x) (__block__ 1))");
+    }
+
+    #[test]
+    fn inner_at_takes_the_bracket_and_the_outer_at_wraps_it() {
+        assert_eq!(sexp(&one("@@x[1]")), "(@ ((. Elixir.Access get) (@ x) (__block__ 1)))");
+    }
+
+    #[test]
+    fn at_binds_tighter_than_a_dot_call() {
+        assert_eq!(sexp(&one("@x.y")), "((. (@ x) y))");
+    }
+
+    #[test]
+    fn quoted_dot_name_records_its_delimiter() {
+        let crate::quoted::Q::Node { meta, .. } = one("x.\"q\"") else { panic!("expected a call") };
+        assert_eq!(meta.get("delimiter"), Some(&crate::quoted::MetaValue::Str("\"".into())));
     }
 }
