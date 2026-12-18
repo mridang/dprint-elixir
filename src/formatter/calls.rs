@@ -452,3 +452,14 @@ pub fn ungroup_if_group(doc: Doc) -> Doc {
         other => other,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::format::format_string;
+
+    #[test]
+    fn keyword_tail_of_no_parens_call_is_nested_under_the_cursor_of_the_head() {
+        let got = format_string("def foo(bar)\n    when bar, do: :ok\n", 98).unwrap();
+        assert_eq!(got, "def foo(bar)\n    when bar,\n    do: :ok");
+    }
+}
