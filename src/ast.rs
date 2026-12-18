@@ -245,6 +245,21 @@ impl Ast {
     }
 }
 
+/// The operand of an `@` the grammar applied the bracket access above: `@@x[1]` and `@(a)[1]`. Elixir
+/// takes the bracket for the operand, so the operator goes above the access of it.
+fn bracket_operand(n: Node) -> Option<Node> {
+    if n.kind() != "unary_operator" || n.child_by_field_name("operator")?.kind() != "@" {
+        return None;
+    }
+    let operand = n.child_by_field_name("operand")?;
+    let takes_bracket = match operand.kind() {
+        "block" => true,
+        "unary_operator" => operand.child_by_field_name("operator")?.kind() == "@",
+        _ => false,
+    };
+    takes_bracket.then_some(operand)
+}
+
 /// Parses `src` and returns the formatter AST plus the comments in source order.
 ///
 /// The AST is the expression itself when the file holds one expression, a `Block`
@@ -864,16 +879,12 @@ impl<'a> Conv<'a> {
                 meta.newlines = self.newlines_after(self.child_end(n, "[").unwrap_or(n.start_byte()));
                 let target = field(n, "target")?;
                 let key = Box::new(self.expr(field(n, "key")?)?);
-                // `@a[1]` is `@(a[1])`: the grammar binds the access under `@`, which Elixir does not, so the
-                // operator is put back above the access of its operand. Other operators take it as written.
-                if target.kind() == "unary_operator" && self.text(field(target, "operator")?) == "@" {
-                    let operand = field(target, "operand")?;
-                    let access = Ast::Access { meta, target: Box::new(self.expr(operand)?), key };
-                    return Ok(Ast::Unary {
-                        meta: self.meta(target),
-                        op: self.text(field(target, "operator")?).to_string(),
-                        operand: Box::new(access),
-                    });
+                // `@@x[1]` is `@(@x[1])` and `@(a)[1]` is `@((a)[1])`: the grammar nests the access above the
+                // operator, and Elixir puts the operator above the access of its operand.
+                let parenthesised = self.src.as_bytes().get(n.start_byte()) == Some(&b'(');
+                if let Some(inner) = bracket_operand(target).filter(|_| !parenthesised) {
+                    let access = Ast::Access { meta, target: Box::new(self.expr(inner)?), key };
+                    return Ok(Ast::Unary { meta: self.meta(target), op: "@".to_string(), operand: Box::new(access) });
                 }
                 Ast::Access { meta, target: Box::new(self.expr(target)?), key }
             }
@@ -1072,7 +1083,7 @@ impl<'a> Conv<'a> {
         Ok(())
     }
 
-    /// The `=>` of a map entry the grammar nested inside the operand of another operator, as in
+/// The `=>` of a map entry the grammar nested inside the operand of another operator, as in
     /// `k :: v => w`: the key is rebuilt with that operator, and the arrow's position and value are returned.
     fn split_association(&self, n: Node) -> Result<Option<(Ast, Pos, Ast)>, String> {
         if n.kind() != "binary_operator" {
@@ -1386,8 +1397,9 @@ mod tests {
 
     // Recovered constructs
     #[test]
-    fn unary_operator_over_an_access_takes_the_access_as_its_operand() {
+    fn at_sign_over_a_bracket_takes_the_access_of_its_operand() {
         assert_eq!(crate::format::format_string("@@x[1]\n", 98).unwrap(), "@@x[1]");
+        assert_eq!(crate::format::format_string("(@&1)[0]\n", 98).unwrap(), "(@&1)[0]");
         assert_eq!(crate::format::format_string("(@(@true)[1])[4]\n", 98).unwrap(), "(@(@true)[1])[4]");
     }
 
