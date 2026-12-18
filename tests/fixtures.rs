@@ -1,6 +1,7 @@
 use dprint_plugin_elixir::format::format_string;
 use serde_json::Value;
 
+#[allow(dead_code)]
 mod support;
 
 #[test]

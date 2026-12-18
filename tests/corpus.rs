@@ -99,6 +99,10 @@ fn oracle_inputs_never_panic_or_hang_when_truncated() {
 
 #[test]
 fn oracle_outputs_are_idempotent() {
+    if std::env::var_os("ORACLE_DIR").is_none() {
+        println!("ORACLE_DIR is not set; skipping the oracle idempotence check");
+        return;
+    }
     let cases = oracle_cases();
     let refs: Vec<&str> = cases.iter().map(|case| case.src.as_str()).collect();
     let failures: BTreeSet<String> = support::non_idempotent_indices(&refs)
