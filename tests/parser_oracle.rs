@@ -125,6 +125,7 @@ fn parser_matches_elixir_on_every_oracle_input() {
     let mut failed = Vec::new();
     let mut errors: Vec<String> = Vec::new();
     let mut diffs: Vec<String> = Vec::new();
+    let mut error_files: Vec<String> = Vec::new();
     for (number, name) in &names {
         let src = fs::read_to_string(dir.join("input").join(name)).expect("oracle input");
         let expected = fs::read_to_string(dir.join("ast").join(format!("{number}.txt"))).expect("oracle ast");
@@ -138,6 +139,7 @@ fn parser_matches_elixir_on_every_oracle_input() {
             }
             if got.starts_with("ERROR") {
                 errors.push(got.lines().next().unwrap_or_default().to_string());
+                error_files.push(format!("{number}\t{}", got.lines().next().unwrap_or_default()));
             } else {
                 let at = expected.bytes().zip(got.bytes()).position(|(a, b)| a != b).unwrap_or(expected.len().min(got.len()));
                 let from = at.saturating_sub(70);
@@ -160,6 +162,7 @@ fn parser_matches_elixir_on_every_oracle_input() {
     if let Some(report) = std::env::var_os("FAILURES_DIR") {
         fs::write(Path::new(&report).join("parser_failures.txt"), format!("{failed:?}\n")).expect("write report");
         fs::write(Path::new(&report).join("parser_diffs.txt"), diffs.join("\n")).expect("write diffs");
+        fs::write(Path::new(&report).join("parser_errors.txt"), error_files.join("\n")).expect("write errors");
     }
     assert!(failed.is_empty(), "{} of {} oracle inputs differ", failed.len(), names.len());
 }
