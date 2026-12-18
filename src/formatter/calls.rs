@@ -96,7 +96,7 @@ fn call_args_to_algebra_no_blocks(
         let right_doc = concat(join_doc(join), right_doc);
 
         let args_doc = if skip_parens {
-            concat(left_doc, nest(group_with(right_doc, GroupMode::Optimistic), Nesting::Cursor, NestMode::Break))
+            nest(concat(left_doc, group_with(right_doc, GroupMode::Optimistic)), Nesting::Cursor, NestMode::Break)
         } else {
             let right_doc = group_with(
                 concat(
