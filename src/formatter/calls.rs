@@ -374,7 +374,7 @@ pub fn remote_to_algebra(quoted: &Q, context: Ctx, state: State) -> (Doc, State)
         if is_atom(dot, ".") && dot_args.len() == 1 {
             let (target_doc, state) = remote_target_to_algebra(&dot_args[0], state);
             let ((call_doc, state), wrap) =
-                call_args_to_algebra(list, meta, context, Parens::Required, true, state);
+                call_args_to_algebra(list, meta, context, Parens::SkipIfDoEnd, true, state);
             let doc = concat(concat(target_doc, string(".")), call_doc);
             return (if wrap { wrap_in_parens(doc) } else { doc }, state);
         }
@@ -450,6 +450,12 @@ mod tests {
     fn keyword_tail_of_no_parens_call_stays_on_one_line_when_it_fits() {
         let got = format_string("def foo(bar)\n    when bar, do: :ok\n", 98).unwrap();
         assert_eq!(got, "def foo(bar)\n    when bar, do: :ok");
+    }
+
+    #[test]
+    fn anonymous_call_with_a_do_block_drops_its_parens() {
+        let got = format_string("casefun.(conn) do\n  1\nend\n", 98).unwrap();
+        assert_eq!(got, "casefun. conn do\n  1\nend");
     }
 
     #[test]
