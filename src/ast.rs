@@ -52,7 +52,8 @@ pub struct Meta {
     pub token: Option<String>,
     /// `:format`.
     pub format: Option<Format>,
-    /// `:newlines` of a binary or unary operator: newlines between the operator and its right operand.
+    /// `:newlines`: line breaks directly after the operator (binary operators, `->`, `fn`), or after the
+    /// opening bracket, brace, paren or `fn` of a container or call with a line break before its first item.
     pub newlines: u32,
     /// Heredoc indentation: the number of columns before the closing delimiter.
     pub indentation: Option<u32>,
@@ -60,6 +61,8 @@ pub struct Meta {
     pub last: Option<Pos>,
     /// Position of the opening bracket of access `[`, map `{` (after `%`), or the `[`/`{` of a list.
     pub open: Option<Pos>,
+    /// `:assoc` of the key of a `key => value` pair: the position of the `=>` operator.
+    pub assoc: Option<Pos>,
 }
 
 /// One part of a quoted literal: raw source text (escapes are not decoded, so the
@@ -67,8 +70,9 @@ pub struct Meta {
 #[derive(Debug, Clone, PartialEq)]
 pub enum StrPart {
     Text(String),
-    /// `#{expr}`; `None` for an empty interpolation.
-    Interpolation(Option<Box<Ast>>),
+    /// `#{expr}`. `begin` is the position of the `#`, `end` the position of the `}`.
+    /// `exprs` is empty for `#{}`, and holds every expression of the interpolation otherwise.
+    Interpolation { begin: Pos, end: Pos, exprs: Vec<Ast> },
 }
 
 /// The formatter-facing AST. Literal nodes that Elixir wraps in `{:__block__, meta, [literal]}`
@@ -127,6 +131,9 @@ pub enum Callee {
     Anonymous { target: Box<Ast>, dot: Pos },
     /// Calling the result of another call, as in `f(1)(2)`.
     Expr(Box<Ast>),
+    /// `target.{A, B}`: the container alias form. `dot` is the position of the `.`.
+    /// The entries are the call's arguments.
+    Container { target: Box<Ast>, dot: Pos },
 }
 
 /// A stab clause `args when guard -> body`. `meta.pos` is the position of `->`.
@@ -292,9 +299,59 @@ fn collect_comments<'t>(n: Node<'t>, out: &mut Vec<Node<'t>>) {
     }
 }
 
+/// A `key => value` node, as it is written in a map.
+fn is_assoc(n: Node, conv: &Conv) -> bool {
+    n.child_by_field_name("operator").is_some_and(|op| conv.text(op) == "=>")
+}
+
+/// An operator node whose left operand is a `key => value` pair.
+fn is_assoc_left(n: Node, conv: &Conv) -> bool {
+    n.child_by_field_name("left").is_some_and(|left| left.kind() == "binary_operator" && is_assoc(left, conv))
+}
+
 fn with_token(mut meta: Meta, text: &str) -> Meta {
     meta.token = Some(text.to_string());
     meta
+}
+
+/// Removes heredoc indentation from the text of one heredoc chunk. Chunks are split by
+/// interpolations, so the state says whether the chunk starts a line.
+struct HeredocLines {
+    width: Option<usize>,
+    at_line_start: bool,
+    opening: bool,
+}
+
+impl HeredocLines {
+    fn strip(&mut self, text: &str) -> String {
+        let Some(width) = self.width else {
+            return text.to_string();
+        };
+        let mut text = text;
+        if self.opening {
+            self.opening = false;
+            if let Some(rest) = text.strip_prefix('\n') {
+                text = rest;
+            }
+        }
+        let mut out = String::with_capacity(text.len());
+        for (i, line) in text.split('\n').enumerate() {
+            if i > 0 {
+                out.push('\n');
+            }
+            if i > 0 || self.at_line_start {
+                let spaces = line.bytes().take(width).take_while(|b| *b == b' ').count();
+                out.push_str(&line[spaces..]);
+            } else {
+                out.push_str(line);
+            }
+            self.at_line_start = false;
+        }
+        if !text.is_empty() {
+            self.at_line_start = text.ends_with('\n');
+        }
+        out
+    }
 }
 
 fn push_text(parts: &mut Vec<StrPart>, text: &str) {
@@ -479,18 +536,31 @@ impl<'a> Conv<'a> {
         Ok(out)
     }
 
-    fn parts(&self, n: Node) -> Result<Vec<StrPart>, String> {
+    /// Parts of a quoted literal. Heredoc bodies (`indent` set) lose their indentation and the
+    /// line break that opens them, as the tokenizer removes both before the formatter sees the text.
+    fn parts(&self, n: Node, indent: Option<u32>) -> Result<Vec<StrPart>, String> {
         let mut parts = Vec::new();
+        let mut heredoc = HeredocLines { width: indent.map(|w| w as usize), at_line_start: indent.is_some(), opening: indent.is_some() };
         for c in children(n) {
             match c.kind() {
-                "quoted_content" | "escape_sequence" => push_text(&mut parts, self.text(c)),
+                "quoted_content" => {
+                    let text = heredoc.strip(self.text(c));
+                    if !text.is_empty() {
+                        push_text(&mut parts, &text);
+                    }
+                }
+                "escape_sequence" => {
+                    heredoc.at_line_start = false;
+                    push_text(&mut parts, self.text(c));
+                }
                 "interpolation" => {
-                    let inner = content(c).into_iter().next();
-                    let expr = match inner {
-                        Some(e) => Some(Box::new(self.expr(e)?)),
-                        None => None,
-                    };
-                    parts.push(StrPart::Interpolation(expr));
+                    heredoc.at_line_start = false;
+                    let exprs = self.exprs(&content(c))?;
+                    parts.push(StrPart::Interpolation {
+                        begin: self.pos(c.start_byte()),
+                        end: self.pos(c.end_byte() - 1),
+                        exprs,
+                    });
                 }
                 _ => {}
             }
@@ -506,8 +576,9 @@ impl<'a> Conv<'a> {
             let end = field(n, "quoted_end")?;
             meta.indentation = Some(self.pos(end.start_byte()).column - 1);
         }
+        let parts = self.parts(n, meta.indentation)?;
         meta.delimiter = Some(delimiter);
-        Ok((meta, self.parts(n)?))
+        Ok((meta, parts))
     }
 
     fn key(&self, n: Node) -> Result<Ast, String> {
@@ -574,6 +645,7 @@ impl<'a> Conv<'a> {
             "list" => {
                 let mut meta = meta;
                 meta.closing = Some(self.closing(n, 1));
+                meta.newlines = self.newlines_after(n.start_byte() + 1);
                 Ast::List { meta, items: self.items(n, true)? }
             }
             "keywords" => {
@@ -583,11 +655,13 @@ impl<'a> Conv<'a> {
             "tuple" => {
                 let mut meta = meta;
                 meta.closing = Some(self.closing(n, 1));
+                meta.newlines = self.newlines_after(n.start_byte() + 1);
                 Ast::Tuple { meta, items: self.items(n, false)? }
             }
             "bitstring" => {
                 let mut meta = meta;
                 meta.closing = Some(self.closing(n, 2));
+                meta.newlines = self.newlines_after(n.start_byte() + 2);
                 Ast::Bitstring { meta, items: self.items(n, false)? }
             }
             "map" => self.map(n, meta)?,
@@ -604,7 +678,24 @@ impl<'a> Conv<'a> {
             }
             "unary_operator" => {
                 let op = field(n, "operator")?;
-                let operand = self.expr(field(n, "operand")?)?;
+                let operand_node = field(n, "operand")?;
+                let operand = if operand_node.kind() == "(" {
+                    // `&(&1 + 1)`: the operand is a parenthesised expression, which the grammar
+                    // leaves as the parenthesis token plus the expression as a sibling.
+                    let inner = content(n).into_iter().last().ok_or("empty parenthesised operand")?;
+                    let kids = children(n);
+                    let close = kids.last().ok_or("unclosed parenthesised operand")?;
+                    Ast::Block {
+                        meta: Meta {
+                            pos: self.pos(operand_node.start_byte()),
+                            closing: Some(self.pos(close.start_byte())),
+                            ..Meta::default()
+                        },
+                        body: Body::Exprs(vec![self.expr(inner)?]),
+                    }
+                } else {
+                    self.expr(operand_node)?
+                };
                 Ast::Unary {
                     meta: self.meta(op),
                     op: self.text(op).to_string(),
@@ -613,6 +704,9 @@ impl<'a> Conv<'a> {
             }
             "binary_operator" => {
                 let op = field(n, "operator")?;
+                if self.text(op) == "=>" {
+                    return Err(format!("`=>` outside of a map at {}:{}", meta.pos.line, meta.pos.column));
+                }
                 let right = field(n, "right")?;
                 let mut meta = self.meta(op);
                 meta.newlines = self.newlines_between(op.end_byte(), right.start_byte());
@@ -623,6 +717,7 @@ impl<'a> Conv<'a> {
                     right: Box::new(self.expr(right)?),
                 }
             }
+            "dot" if n.child_by_field_name("right").is_some_and(|r| r.kind() == "tuple") => self.container(n)?,
             "dot" => {
                 let op = field(n, "operator")?;
                 let callee = Callee::Remote {
@@ -642,6 +737,7 @@ impl<'a> Conv<'a> {
                 let mut meta = meta;
                 meta.closing = Some(self.closing(n, 1));
                 meta.open = self.child_pos(n, "[");
+                meta.newlines = self.newlines_after(self.child_end(n, "[").unwrap_or(n.start_byte()));
                 Ast::Access {
                     meta,
                     target: Box::new(self.expr(field(n, "target")?)?),
@@ -651,6 +747,7 @@ impl<'a> Conv<'a> {
             "anonymous_function" => {
                 let mut meta = meta;
                 meta.end = Some(self.closing(n, 3));
+                meta.newlines = self.newlines_after(n.start_byte() + 2);
                 let clauses = content(n)
                     .into_iter()
                     .filter(|c| c.kind() == "stab_clause")
@@ -676,6 +773,49 @@ impl<'a> Conv<'a> {
         children(n).into_iter().find(|c| c.kind() == kind).map(|c| self.pos(c.start_byte()))
     }
 
+    fn child_end(&self, n: Node, kind: &str) -> Option<usize> {
+        children(n).into_iter().find(|c| c.kind() == kind).map(|c| c.end_byte())
+    }
+
+    /// Newlines directly after byte `from`, skipping spaces, blank lines and comments. This is the
+    /// count the tokenizer stores on an opening bracket or an operator followed by line breaks.
+    fn newlines_after(&self, from: usize) -> u32 {
+        let bytes = self.src.as_bytes();
+        let mut i = from;
+        let mut newlines = 0;
+        while i < bytes.len() {
+            match bytes[i] {
+                b'\n' => newlines += 1,
+                b' ' | b'\t' | b'\r' => {}
+                b'#' => {
+                    while i < bytes.len() && bytes[i] != b'\n' {
+                        i += 1;
+                    }
+                    continue;
+                }
+                _ => break,
+            }
+            i += 1;
+        }
+        newlines
+    }
+
+    /// `target.{A, B}`: a call on the `{}` function with the container's entries as arguments.
+    fn container(&self, n: Node) -> Result<Ast, String> {
+        let op = field(n, "operator")?;
+        let tuple = field(n, "right")?;
+        let dot = self.pos(op.start_byte());
+        let mut meta = Meta { pos: dot, ..Meta::default() };
+        meta.closing = Some(self.closing(tuple, 1));
+        meta.newlines = self.newlines_after(tuple.start_byte() + 1);
+        Ok(Ast::Call {
+            meta,
+            callee: Callee::Container { target: Box::new(self.expr(field(n, "left")?)?), dot },
+            args: self.items(tuple, false)?,
+            do_block: None,
+        })
+    }
+
     fn newlines_between(&self, from: usize, to: usize) -> u32 {
         self.src[from..to].matches('\n').count() as u32
     }
@@ -684,21 +824,97 @@ impl<'a> Conv<'a> {
         let mut meta = meta;
         meta.closing = Some(self.closing(n, 1));
         meta.open = self.child_pos(n, "{");
+        if let Some(end) = self.child_end(n, "{") {
+            meta.newlines = self.newlines_after(end);
+        }
         let mut name = None;
         let mut items = Vec::new();
         for c in content(n) {
             match c.kind() {
                 "struct" => name = Some(Box::new(self.expr(c)?)),
-                "map_content" => items = self.items(c, true)?,
+                "map_content" => items = self.map_items(c)?,
                 other => return Err(format!("unexpected `{other}` in map")),
             }
         }
         Ok(Ast::Map { meta, name, items })
     }
 
+    /// Entries of a map: keyword pairs, `key => value` associations, and for `%{m | ...}` one
+    /// `|` operator whose right side collects the entries that follow it.
+    fn map_items(&self, n: Node) -> Result<Vec<Ast>, String> {
+        let nodes = content(n);
+        let mut out = Vec::new();
+        for (i, node) in nodes.iter().enumerate() {
+            if node.kind() == "binary_operator"
+                && self.text(field(*node, "operator")?) == "|"
+                && !is_assoc(*node, self)
+                && !is_assoc_left(*node, self)
+            {
+                let op = field(*node, "operator")?;
+                let mut entries = Vec::new();
+                self.push_entries(field(*node, "right")?, &mut entries)?;
+                for later in &nodes[i + 1..] {
+                    self.push_entries(*later, &mut entries)?;
+                }
+                let mut meta = self.meta(op);
+                meta.newlines = self.newlines_between(op.end_byte(), field(*node, "right")?.start_byte());
+                out.push(Ast::Binary {
+                    meta,
+                    op: "|".to_string(),
+                    left: Box::new(self.expr(field(*node, "left")?)?),
+                    right: Box::new(Ast::List { meta: Meta::default(), items: entries }),
+                });
+                return Ok(out);
+            }
+            self.push_entries(*node, &mut out)?;
+        }
+        Ok(out)
+    }
+
+    fn push_entries(&self, n: Node, out: &mut Vec<Ast>) -> Result<(), String> {
+        match n.kind() {
+            "keywords" => {
+                for pair in content(n) {
+                    out.push(self.expr(pair)?);
+                }
+            }
+            "binary_operator" if self.text(field(n, "operator")?) == "=>" => {
+                let op = field(n, "operator")?;
+                let mut key = self.expr(field(n, "left")?)?;
+                key.meta_mut().assoc = Some(self.pos(op.start_byte()));
+                let value = self.expr(field(n, "right")?)?;
+                out.push(Ast::Pair { meta: Meta::default(), key: Box::new(key), value: Box::new(value) });
+            }
+            // `=>` binds loosest in a map, but the grammar may nest an operator above it, as in
+            // `%{k => v | nil}`: the value is then `v | nil`.
+            "binary_operator" if is_assoc_left(n, self) => {
+                let assoc = field(n, "left")?;
+                let assoc_op = field(assoc, "operator")?;
+                let mut key = self.expr(field(assoc, "left")?)?;
+                key.meta_mut().assoc = Some(self.pos(assoc_op.start_byte()));
+                let op = field(n, "operator")?;
+                let mut meta = self.meta(op);
+                meta.newlines = self.newlines_between(op.end_byte(), field(n, "right")?.start_byte());
+                let value = Ast::Binary {
+                    meta,
+                    op: self.text(op).to_string(),
+                    left: Box::new(self.expr(field(assoc, "right")?)?),
+                    right: Box::new(self.expr(field(n, "right")?)?),
+                };
+                out.push(Ast::Pair { meta: Meta::default(), key: Box::new(key), value: Box::new(value) });
+            }
+            "pair" => out.push(self.expr(n)?),
+            other => return Err(format!("unsupported `{other}` in map at {}", n.start_position().row + 1)),
+        }
+        Ok(())
+    }
+
     fn callee(&self, t: Node) -> Result<Callee, String> {
         match t.kind() {
             "identifier" => Ok(Callee::Local(self.text(t).to_string())),
+            "dot" if t.child_by_field_name("right").is_some_and(|r| r.kind() == "tuple") => {
+                Err("`x.{...}` as the callee of another call is not supported".to_string())
+            }
             "dot" => {
                 let op = field(t, "operator")?;
                 let target = Box::new(self.expr(field(t, "left")?)?);
@@ -720,6 +936,7 @@ impl<'a> Conv<'a> {
             Some(a) => {
                 if children(a).first().is_some_and(|c| c.kind() == "(") {
                     meta.closing = Some(self.closing(a, 1));
+                    meta.newlines = self.newlines_after(a.start_byte() + 1);
                 } else {
                     meta.no_parens = true;
                 }
@@ -769,6 +986,7 @@ impl<'a> Conv<'a> {
     fn clause(&self, n: Node) -> Result<Clause, String> {
         let arrow = field(n, "operator")?;
         let mut meta = self.meta(arrow);
+        meta.newlines = self.newlines_after(arrow.end_byte());
         let mut args = Vec::new();
         let mut guard = None;
         let mut when_pos = None;
@@ -781,6 +999,7 @@ impl<'a> Conv<'a> {
             };
             if children(args_node).first().is_some_and(|c| c.kind() == "(") {
                 meta.closing = Some(self.closing(args_node, 1));
+                meta.open = Some(self.pos(args_node.start_byte()));
             }
             args = self.items(args_node, false)?;
             if let Some(g) = guard_node {
@@ -815,8 +1034,7 @@ mod tests {
             .iter()
             .map(|p| match p {
                 StrPart::Text(t) => t.clone(),
-                StrPart::Interpolation(Some(e)) => format!("#{{{}}}", sx(e)),
-                StrPart::Interpolation(None) => "#{}".to_string(),
+                StrPart::Interpolation { exprs, .. } => format!("#{{{}}}", join(exprs, "; ")),
             })
             .collect()
     }
@@ -889,6 +1107,7 @@ mod tests {
                     Callee::Remote { target, name, .. } => format!("{}.{}", sx(target), sx(name)),
                     Callee::Anonymous { target, .. } => format!("{}.", sx(target)),
                     Callee::Expr(e) => sx(e),
+                    Callee::Container { target, .. } => format!("{}.{{}}", sx(target)),
                 };
                 let mut out = if meta.closing.is_some() {
                     format!("{head}({})", join(args, ", "))
