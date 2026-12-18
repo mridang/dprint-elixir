@@ -49,6 +49,31 @@ fn newlines(n: u32) -> Kv {
     }
 }
 
+/// The text of a quoted literal as `Code.string_to_quoted/2` returns it with `unescape: false`:
+/// escapes stay as written, except the escaped delimiter, which is the plain delimiter character.
+fn unescape_delimiter(text: &str, delimiter: Option<&str>) -> String {
+    let Some(quote) = delimiter.and_then(|d| d.chars().next()).filter(|_| delimiter.is_some_and(|d| d.len() == 1)) else {
+        return text.to_string();
+    };
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        match chars.next() {
+            Some(next) if next == quote => out.push(next),
+            Some(next) => {
+                out.push('\\');
+                out.push(next);
+            }
+            None => out.push('\\'),
+        }
+    }
+    out
+}
+
 fn delimiter(m: &AstMeta) -> Kv {
     m.delimiter.iter().map(|d| kv("delimiter", MetaValue::Str(d.clone()))).collect()
 }
@@ -233,14 +258,14 @@ fn build(ast: &Ast) -> Res<Q> {
         Ast::Str { meta: m, parts } => {
             let outer = meta(vec![delimiter(m), indentation(m), at(m.pos)]);
             match text_only(parts) {
-                Some(text) => Q::literal(outer, Q::Binary(text)),
+                Some(text) => Q::literal(outer, Q::Binary(unescape_delimiter(&text, m.delimiter.as_deref()))),
                 None => Q::node("<<>>", outer, string_parts(parts, false)?),
             }
         }
         Ast::Charlist { meta: m, parts } => {
             let outer = meta(vec![delimiter(m), indentation(m), at(m.pos)]);
             match text_only(parts) {
-                Some(text) => Q::literal(outer, Q::Charlist(text)),
+                Some(text) => Q::literal(outer, Q::Charlist(unescape_delimiter(&text, m.delimiter.as_deref()))),
                 None => Q::node_form(
                     Q::node(".", meta(vec![at(m.pos)]), vec![Q::Atom("Elixir.List".into()), Q::Atom("to_charlist".into())]),
                     outer,
@@ -1046,6 +1071,13 @@ mod tests {
         let [Q::Node { form: chain, args: Args::List(atoms), .. }] = parts.as_slice() else { panic!("no alias") };
         assert_eq!(chain.atom_name(), Some("__aliases__"));
         assert_eq!(atoms, &vec![Q::Atom("Foo".into()), Q::Atom("Bar".into())]);
+    }
+
+    #[test]
+    fn escaped_delimiter_is_unescaped_and_other_escapes_stay() {
+        assert_eq!(unescape_delimiter("a\\\"b\\n\\\\", Some("\"")), "a\"b\\n\\\\");
+        assert_eq!(unescape_delimiter("\\'x", Some("'")), "'x");
+        assert_eq!(unescape_delimiter("\\\"", None), "\\\"");
     }
 
     #[test]
