@@ -2,8 +2,8 @@
 //! operators, prefix operators and `build_op/3` with its special cases.
 
 use super::helpers::{combine_class, op_meta};
-use super::{kv, loc, Class, Cx, Ex, Parser, Res};
-use crate::quoted::{Args, Meta, MetaValue, Q};
+use super::{loc, Class, Cx, Ex, Parser, Res};
+use crate::quoted::{Args, Q};
 use crate::tokenizer::{OpKind, Tok, Token};
 
 /// The precedence of `dot_op` (`.`, and the postfix calls that share its level).
@@ -137,8 +137,7 @@ pub fn build_op(left: Ex, op: Token, right: Ex) -> Res<Ex> {
         },
         (OpKind::InOp, "not in") => {
             let end = op.meta.end.unwrap_or((op.line, op.column));
-            let mut not_meta = Meta(vec![kv("not_in", MetaValue::Bool(true))]);
-            not_meta.0.extend(op_meta(op.line, op.column, newlines).0);
+            let not_meta = op_meta(op.line, op.column, newlines);
             let in_meta = loc(end.0, end.1);
             Q::node("not", not_meta, vec![Q::node("in", in_meta, vec![left.q, right.q])])
         }

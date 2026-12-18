@@ -410,8 +410,6 @@ impl Parser {
             return Ok(build_block(exprs, with_closing(open, close), true));
         }
         let clauses = super::blocks::collect_stab(items);
-        let mut meta = newlines_pair(open, close);
-        meta.0.extend(token_meta(open).0);
-        Ok(handle_literal(Q::List(clauses), open, meta))
+        Ok(handle_literal(Q::List(clauses), open, newlines_pair(open, close)))
     }
 }

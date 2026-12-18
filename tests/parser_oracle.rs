@@ -92,17 +92,17 @@ fn comments_line(comments: &[dprint_plugin_elixir::tokenizer::Comment]) -> Strin
         .iter()
         .map(|c| {
             format!(
-                "[{{A{},N{}}},{{A{},N{}}},{{A{},N{}}},{{A{},N{}}},{{A{},B{}}}]",
-                s("column"),
-                s(&c.column.to_string()),
+                "[{{A{},N{}}},{{A{},B{}}},{{A{},N{}}},{{A{},N{}}},{{A{},N{}}}]",
                 s("line"),
                 s(&c.line.to_string()),
+                s("text"),
+                s(&c.text),
+                s("column"),
+                s(&c.column.to_string()),
                 s("next_eol_count"),
                 s(&c.next_eol_count.to_string()),
                 s("previous_eol_count"),
                 s(&c.previous_eol_count.to_string()),
-                s("text"),
-                s(&c.text),
             )
         })
         .collect();

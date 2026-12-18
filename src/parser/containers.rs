@@ -23,7 +23,7 @@ impl Parser {
                 return Ok((items, close));
             }
             if self.at_kw() {
-                items.extend(self.kw_list(Cx::CONTAINER)?);
+                items.push(Q::List(self.kw_list(Cx::CONTAINER)?));
             } else {
                 items.push(self.expr(0, Cx::CONTAINER)?.q);
             }
