@@ -51,6 +51,17 @@ fn newlines(n: u32) -> Kv {
 
 /// The text of a quoted literal as `Code.string_to_quoted/2` returns it with `unescape: false`:
 /// escapes stay as written, except the escaped delimiter, which is the plain delimiter character.
+/// The interpolation-free and interpolated parts of a literal with the escaped delimiter unescaped.
+fn unescape_parts(parts: &[StrPart], delimiter: Option<&str>) -> Vec<StrPart> {
+    parts
+        .iter()
+        .map(|part| match part {
+            StrPart::Text(text) => StrPart::Text(unescape_delimiter(text, delimiter)),
+            other => other.clone(),
+        })
+        .collect()
+}
+
 fn unescape_delimiter(text: &str, delimiter: Option<&str>) -> String {
     let Some(quote) = delimiter.and_then(|d| d.chars().next()).filter(|_| delimiter.is_some_and(|d| d.len() == 1)) else {
         return text.to_string();
@@ -259,7 +270,7 @@ fn build(ast: &Ast) -> Res<Q> {
             let outer = meta(vec![delimiter(m), indentation(m), at(m.pos)]);
             match text_only(parts) {
                 Some(text) => Q::literal(outer, Q::Binary(unescape_delimiter(&text, m.delimiter.as_deref()))),
-                None => Q::node("<<>>", outer, string_parts(parts, false)?),
+                None => Q::node("<<>>", outer, string_parts(&unescape_parts(parts, m.delimiter.as_deref()), false)?),
             }
         }
         Ast::Charlist { meta: m, parts } => {
@@ -269,7 +280,7 @@ fn build(ast: &Ast) -> Res<Q> {
                 None => Q::node_form(
                     Q::node(".", meta(vec![at(m.pos)]), vec![Q::Atom("Elixir.List".into()), Q::Atom("to_charlist".into())]),
                     outer,
-                    vec![Q::List(string_parts(parts, true)?)],
+                    vec![Q::List(string_parts(&unescape_parts(parts, m.delimiter.as_deref()), true)?)],
                 ),
             }
         }
@@ -298,13 +309,7 @@ fn build(ast: &Ast) -> Res<Q> {
                 other => other,
             };
             let heredoc = matches!(closing, Some("\"\"\"") | Some("'''"));
-            let parts: Vec<StrPart> = parts
-                .iter()
-                .map(|part| match part {
-                    StrPart::Text(text) if !heredoc => StrPart::Text(unescape_delimiter(text, closing)),
-                    other => other.clone(),
-                })
-                .collect();
+            let parts = if heredoc { parts.clone() } else { unescape_parts(parts, closing) };
             let body = if parts.is_empty() { Vec::new() } else { string_parts(&parts, false)? };
             // The modifiers are a charlist, or the empty list when there are none.
             let mods = if modifiers.is_empty() { Q::List(Vec::new()) } else { Q::Charlist(modifiers.clone()) };
@@ -1117,6 +1122,12 @@ mod tests {
         assert_eq!(form.atom_name(), Some("__aliases__"));
         assert_eq!(parts.len(), 3);
         assert_eq!(parts[1..], [Q::Atom("Foo".into()), Q::Atom("Bar".into())]);
+    }
+
+    #[test]
+    fn escaped_delimiter_is_unescaped_in_interpolated_strings() {
+        let Q::Node { args: Args::List(parts), .. } = conv("\"a \\\"b\\\" #{c}\"") else { panic!("not a binary") };
+        assert_eq!(parts[0], Q::Binary("a \"b\" ".into()));
     }
 
     #[test]
