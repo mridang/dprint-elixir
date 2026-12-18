@@ -318,6 +318,12 @@ fn build(ast: &Ast) -> Res<Q> {
 
         Ast::Call { meta: m, callee, args, do_block } => call(m, callee, args, do_block.as_ref())?,
 
+        // `left not in right` is the parser's `not(in(left, right))`.
+        Ast::Binary { meta: m, op, left, right } if op == "not in" => Q::node(
+            "not",
+            meta(vec![newlines(m.newlines), at(m.pos)]),
+            vec![Q::node("in", meta(vec![at(m.pos)]), vec![expr(left)?, expr(right)?])],
+        ),
         Ast::Binary { meta: m, op, left, right } => Q::node(
             op,
             meta(vec![newlines(m.newlines), at(m.pos)]),
@@ -976,6 +982,15 @@ mod tests {
             conv("?a"),
             lit(vec![("token", s("?a")), ("line", i(1)), ("column", i(1))], Q::Integer("97".into()))
         );
+    }
+
+    #[test]
+    fn not_in_is_not_wrapping_in() {
+        let Q::Node { form, args: Args::List(args), .. } = conv("a not in b") else { panic!("not a call") };
+        assert_eq!(form.atom_name(), Some("not"));
+        let [Q::Node { form: inner, args: Args::List(inner_args), .. }] = args.as_slice() else { panic!("no inner call") };
+        assert_eq!(inner.atom_name(), Some("in"));
+        assert_eq!(inner_args.len(), 2);
     }
 
     #[test]
