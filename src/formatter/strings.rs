@@ -137,10 +137,11 @@ fn is_tokenizable_word(name: &str) -> bool {
 }
 
 /// `Macro.inspect_atom(:key, atom)`: the atom as a keyword key, such as `foo:` or `"foo bar":`.
-/// The name is the source text of a quoted atom, so its escapes are already written.
+/// The name is the source text of a quoted atom with only its delimiter unescaped, so the quotes in
+/// it are escaped again here.
 pub fn inspect_atom_key(name: &str) -> String {
     match classify_atom(name) {
-        AtomClass::Alias | AtomClass::Quoted => format!("\"{name}\":"),
+        AtomClass::Alias | AtomClass::Quoted => format!("\"{}\":", name.replace('"', "\\\"")),
         _ => format!("{name}:"),
     }
 }
