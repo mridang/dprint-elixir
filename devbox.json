@@ -1,0 +1,23 @@
+{
+  "$schema": "https://raw.githubusercontent.com/jetify-com/devbox/0.10.7/.schema/devbox.schema.json",
+  "packages": {
+    "dprint": "latest",
+    "rustup": "latest",
+    "wabt": "latest",
+    "wasmtime": "latest",
+    "libiconv": "latest",
+    "clang": "latest"
+  },
+  "env": {
+    "CARGO_HOME": "$DEVBOX_PROJECT_ROOT/.cargo",
+    "RUSTUP_HOME": "$DEVBOX_PROJECT_ROOT/.rustup"
+  },
+  "shell": {
+    "scripts": {
+      "test": "cargo test --all --all-features",
+      "build": "make build",
+      "lint": "cargo clippy --all-targets --all-features -- -D warnings",
+      "format": "cargo fmt --all"
+    }
+  }
+}

@@ -1,0 +1,4 @@
+{
+  "includes": ["**/*.ex", "**/*.exs"],
+  "plugins": ["./build/elixir.wasm"]
+}
