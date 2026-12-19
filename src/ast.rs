@@ -423,7 +423,7 @@ impl HeredocLines {
         if self.opening {
             self.opening = false;
             // The rest of the line that opens the heredoc is blank, spaces and tabs included.
-            if let Some(end) = text.find('\n').filter(|end| text[..*end].trim_matches([' ', '\t']).is_empty()) {
+            if let Some(end) = text.find('\n').filter(|end| text[..*end].trim_matches([' ', '\t', '\r']).is_empty()) {
                 text = &text[end + 1..];
             }
         }
