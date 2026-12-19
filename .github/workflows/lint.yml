@@ -8,6 +8,9 @@ on:
 permissions:
   contents: read
 
+env:
+  CFLAGS_wasm32_unknown_unknown: -I${{ github.workspace }}/sysroot
+
 jobs:
   code-linting:
     runs-on: ubuntu-latest

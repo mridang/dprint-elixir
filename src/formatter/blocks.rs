@@ -11,11 +11,19 @@ pub fn block_to_algebra(quoted: &Q, min_line: i64, max_line: i64, state: State) 
             paren_fun_to_algebra(clauses, min_line, max_line, state)
         }
         // {:__block__, _, []}
-        Q::Node { form, args: Args::List(list), .. } if is_atom(form, "__block__") && list.is_empty() => {
+        Q::Node {
+            form,
+            args: Args::List(list),
+            ..
+        } if is_atom(form, "__block__") && list.is_empty() => {
             block_args_to_algebra(&[], min_line, max_line, state)
         }
         // {:__block__, _, [_, _ | _] = args}
-        Q::Node { form, args: Args::List(list), .. } if is_atom(form, "__block__") && list.len() >= 2 => {
+        Q::Node {
+            form,
+            args: Args::List(list),
+            ..
+        } if is_atom(form, "__block__") && list.len() >= 2 => {
             block_args_to_algebra(list, min_line, max_line, state)
         }
         _ => block_args_to_algebra(std::slice::from_ref(quoted), min_line, max_line, state),
@@ -51,25 +59,46 @@ fn block_args_to_algebra(args: &[Q], min_line: i64, max_line: i64, state: State)
 }
 
 /// `paren_fun_to_algebra/4`.
-pub fn paren_fun_to_algebra(clauses: &[Q], min_line: i64, max_line: i64, state: State) -> (Doc, State) {
-    if let [Q::Node { meta, args: Args::List(parts), .. }] = clauses {
+pub fn paren_fun_to_algebra(
+    clauses: &[Q],
+    min_line: i64,
+    max_line: i64,
+    state: State,
+) -> (Doc, State) {
+    if let [Q::Node {
+        meta,
+        args: Args::List(parts),
+        ..
+    }] = clauses
+    {
         if let [args, body] = parts.as_slice() {
             // (-> block)
             if matches!(args, Q::List(items) if items.is_empty()) {
                 let (body_doc, state) = block_to_algebra(body, line_of(meta), max_line, state);
-                let doc = concat(string("(-> "), nest(body_doc, Nesting::Cursor, NestMode::Always));
+                let doc = concat(
+                    string("(-> "),
+                    nest(body_doc, Nesting::Cursor, NestMode::Always),
+                );
                 let doc = maybe_force_clauses(concat(doc, string(")")), clauses, &state);
                 return (group(doc), state);
             }
 
             // (x -> y) and (x ->\n y)
-            let (args_doc, state) = clause_args_to_algebra_with_comments(args_items(args), line_of(meta), state);
+            let (args_doc, state) =
+                clause_args_to_algebra_with_comments(args_items(args), line_of(meta), state);
             let (body_doc, state) = block_to_algebra(body, line_of(meta), max_line, state);
             let break_or_line = clause_break_or_line(clauses, &state);
 
             let doc = concat(ungroup_if_group(args_doc), string(" ->"));
             let doc = group(doc);
-            let doc = concat(doc, nest(concat(break_or_line, body_doc), Nesting::Level(2), NestMode::Always));
+            let doc = concat(
+                doc,
+                nest(
+                    concat(break_or_line, body_doc),
+                    Nesting::Level(2),
+                    NestMode::Always,
+                ),
+            );
             let doc = wrap_in_parens(doc);
             let doc = maybe_force_clauses(doc, clauses, &state);
             return (group(doc), state);
@@ -94,7 +123,11 @@ fn args_items(args: &Q) -> &[Q] {
 /// `multi_line_clauses?/2`.
 fn multi_line_clauses(clauses: &[Q], state: &State) -> bool {
     clauses.iter().any(|clause| match clause {
-        Q::Node { meta, args: Args::List(parts), .. } => match parts.as_slice() {
+        Q::Node {
+            meta,
+            args: Args::List(parts),
+            ..
+        } => match parts.as_slice() {
             [_, block] => eol(meta, state) || multi_line_block(block),
             _ => false,
         },
@@ -109,12 +142,20 @@ fn multi_line_block(block: &Q) -> bool {
 
 /// `clause_break_or_line/2`.
 fn clause_break_or_line(clauses: &[Q], state: &State) -> Doc {
-    if multi_line_clauses(clauses, state) { line() } else { break_(" ") }
+    if multi_line_clauses(clauses, state) {
+        line()
+    } else {
+        break_(" ")
+    }
 }
 
 /// `maybe_force_clauses/3`.
 fn maybe_force_clauses(doc: Doc, clauses: &[Q], state: &State) -> Doc {
-    if multi_line_clauses(clauses, state) { force_unfit(doc) } else { doc }
+    if multi_line_clauses(clauses, state) {
+        force_unfit(doc)
+    } else {
+        doc
+    }
 }
 
 /// `maybe_empty_line/0`.
@@ -127,7 +168,8 @@ fn add_max_line_to_last_clause(clauses: &[Q], max_line: i64) -> Vec<Q> {
     let mut clauses = clauses.to_vec();
     if let Some(Q::Node { meta, .. }) = clauses.last_mut() {
         let closing = Meta(vec![("line".to_string(), MetaValue::Int(max_line))]);
-        meta.0.insert(0, ("closing".to_string(), MetaValue::Kw(closing)));
+        meta.0
+            .insert(0, ("closing".to_string(), MetaValue::Kw(closing)));
     }
     clauses
 }
@@ -140,15 +182,26 @@ pub fn clauses_to_algebra(quoted: &Q, min_line: i64, max_line: i64, state: State
         }
         other => {
             let (doc, state) = block_to_algebra(other, min_line, max_line, state);
-            if doc == empty() { (empty(), state) } else { (group(doc), state) }
+            if doc == empty() {
+                (empty(), state)
+            } else {
+                (group(doc), state)
+            }
         }
     }
 }
 
 /// `clauses_to_algebra/4` for a non-empty list of `->` clauses.
-fn clauses_list_to_algebra(clauses: &[Q], min_line: i64, max_line: i64, state: State) -> (Doc, State) {
+fn clauses_list_to_algebra(
+    clauses: &[Q],
+    min_line: i64,
+    max_line: i64,
+    state: State,
+) -> (Doc, State) {
     let clauses = add_max_line_to_last_clause(clauses, max_line);
-    let (first, rest) = clauses.split_first().expect("clauses have at least one clause");
+    let (first, rest) = clauses
+        .split_first()
+        .expect("clauses have at least one clause");
     let (clause_doc, state) = clause_to_algebra(first, min_line, state);
 
     let mut state = state;
@@ -159,32 +212,57 @@ fn clauses_list_to_algebra(clauses: &[Q], min_line: i64, max_line: i64, state: S
         clauses_doc = line_between(concat(clauses_doc, maybe_empty_line()), doc);
     }
 
-    (group(maybe_force_clauses(clauses_doc, &clauses, &state)), state)
+    (
+        group(maybe_force_clauses(clauses_doc, &clauses, &state)),
+        state,
+    )
 }
 
 /// `clause_to_algebra/3`.
 fn clause_to_algebra(clause: &Q, min_line: i64, state: State) -> (Doc, State) {
-    let Q::Node { meta, args: Args::List(parts), .. } = clause else {
+    let Q::Node {
+        meta,
+        args: Args::List(parts),
+        ..
+    } = clause
+    else {
         unreachable!("clauses are triples")
     };
-    let [args, body] = parts.as_slice() else { unreachable!("clauses have arguments and a body") };
+    let [args, body] = parts.as_slice() else {
+        unreachable!("clauses have arguments and a body")
+    };
 
     // () -> body
     if matches!(args, Q::List(items) if items.is_empty()) {
         let (body_doc, state) = block_to_algebra(body, line_of(meta), closing_line(meta), state);
-        let doc = nest(glue2(string("() ->"), body_doc), Nesting::Level(2), NestMode::Always);
+        let doc = nest(
+            glue2(string("() ->"), body_doc),
+            Nesting::Level(2),
+            NestMode::Always,
+        );
         return (doc, state);
     }
 
     let nesting = state.operand_nesting;
-    let state = State { operand_nesting: nesting + 2, ..state };
-    let (args_doc, mut state) = clause_args_to_algebra_with_comments(args_items(args), min_line, state);
+    let state = State {
+        operand_nesting: nesting + 2,
+        ..state
+    };
+    let (args_doc, mut state) =
+        clause_args_to_algebra_with_comments(args_items(args), min_line, state);
     state.operand_nesting = nesting;
     let (body_doc, state) = block_to_algebra(body, min_line, closing_line(meta), state);
 
     let doc = concat(ungroup_if_group(args_doc), string(" ->"));
     let doc = group(doc);
-    let doc = concat(doc, nest(concat(break_(" "), body_doc), Nesting::Level(2), NestMode::Always));
+    let doc = concat(
+        doc,
+        nest(
+            concat(break_(" "), body_doc),
+            Nesting::Level(2),
+            NestMode::Always,
+        ),
+    );
     (doc, state)
 }
 
@@ -211,7 +289,12 @@ fn clause_args_to_algebra_with_comments(args: &[Q], min_line: i64, state: State)
 /// `clause_args_to_algebra/2`.
 pub fn clause_args_to_algebra(args: &[Q], state: State) -> (Doc, State) {
     // fn a, b, c when d -> e end
-    if let [Q::Node { form, meta, args: Args::List(when_args) }] = args {
+    if let [Q::Node {
+        form,
+        meta,
+        args: Args::List(when_args),
+    }] = args
+    {
         if is_atom(form, "when") {
             let (right, left_args) = when_args.split_last().expect("when has a right operand");
             let left_args: Vec<Q> = left_args
@@ -225,11 +308,22 @@ pub fn clause_args_to_algebra(args: &[Q], state: State) -> (Doc, State) {
                 })
                 .collect();
             let left = Q::Node {
-                form: Box::new(Q::Tuple2(Box::new(Q::Atom("special".into())), Box::new(Q::Atom("clause_args".into())))),
+                form: Box::new(Q::Tuple2(
+                    Box::new(Q::Atom("special".into())),
+                    Box::new(Q::Atom("clause_args".into())),
+                )),
                 meta: meta.clone(),
                 args: Args::List(vec![Q::List(left_args)]),
             };
-            return binary_op_to_algebra("when", "when", meta, &left, right, Ctx::NoParensArg, state);
+            return binary_op_to_algebra(
+                "when",
+                "when",
+                meta,
+                &left,
+                right,
+                Ctx::NoParensArg,
+                state,
+            );
         }
     }
 
@@ -239,13 +333,29 @@ pub fn clause_args_to_algebra(args: &[Q], state: State) -> (Doc, State) {
     }
 
     // fn a, b, c -> e end
-    many_args_to_algebra(args, state, |arg, st| quoted_to_algebra(arg, Ctx::NoParensArg, st))
+    many_args_to_algebra(args, state, |arg, st| {
+        quoted_to_algebra(arg, Ctx::NoParensArg, st)
+    })
 }
 
 /// `anon_fun_to_algebra/5`.
-pub fn anon_fun_to_algebra(clauses: &[Q], min_line: i64, max_line: i64, state: State, multi_clauses_style: bool) -> (Doc, State) {
+pub fn anon_fun_to_algebra(
+    clauses: &[Q],
+    min_line: i64,
+    max_line: i64,
+    state: State,
+    multi_clauses_style: bool,
+) -> (Doc, State) {
     let single_clause = match clauses {
-        [Q::Node { meta, args: Args::List(parts), .. }] => parts.as_slice().first().zip(parts.get(1)).map(|(args, body)| (meta, args, body)),
+        [Q::Node {
+            meta,
+            args: Args::List(parts),
+            ..
+        }] => parts
+            .as_slice()
+            .first()
+            .zip(parts.get(1))
+            .map(|(args, body)| (meta, args, body)),
         _ => None,
     };
 
@@ -265,7 +375,8 @@ pub fn anon_fun_to_algebra(clauses: &[Q], min_line: i64, max_line: i64, state: S
 
     // fn x -> y end and fn x ->\n y\n end
     if let (Some((meta, args, body)), false) = (single_clause, multi_clauses_style) {
-        let (args_doc, state) = clause_args_to_algebra_with_comments(args_items(args), line_of(meta), state);
+        let (args_doc, state) =
+            clause_args_to_algebra_with_comments(args_items(args), line_of(meta), state);
         let (body_doc, state) = block_to_algebra(body, line_of(meta), max_line, state);
 
         let head = nest_cursor_group(concat(ungroup_if_group(args_doc), string(" ->")));

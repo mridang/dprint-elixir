@@ -3,6 +3,8 @@
 ROOT_BUILD_DIR := $(abspath build)
 PLUGIN := elixir
 TARGET := wasm32-unknown-unknown
+# The tree-sitter C grammar is compiled for wasm32 against the bundled sysroot headers.
+export CFLAGS_wasm32_unknown_unknown ?= -I$(CURDIR)/sysroot
 
 default: build
 

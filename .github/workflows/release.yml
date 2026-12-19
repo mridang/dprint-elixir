@@ -8,6 +8,9 @@ on:
 permissions:
   contents: write
 
+env:
+  CFLAGS_wasm32_unknown_unknown: -I${{ github.workspace }}/sysroot
+
 defaults:
   run:
     working-directory: ./

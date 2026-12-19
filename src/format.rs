@@ -70,14 +70,20 @@ pub fn parse_local(entry: &str) -> Option<(String, Arity)> {
 
 /// `Code.format_string!/2`: the formatted source without a trailing newline.
 pub fn format_string_with(src: &str, options: &Options) -> Result<String, String> {
-    let (quoted, comments) = crate::parser::parse(src)?;
+    let (quoted, comments) = crate::convert::parse_quoted(src)?;
     let doc = formatter::to_algebra(&quoted, &comments, options.state());
     Ok(algebra::format(&doc, Some(options.line_width)))
 }
 
 /// `format_string_with/2` at the given width, with the default options.
 pub fn format_string(src: &str, width: usize) -> Result<String, String> {
-    format_string_with(src, &Options { line_width: width, ..Options::default() })
+    format_string_with(
+        src,
+        &Options {
+            line_width: width,
+            ..Options::default()
+        },
+    )
 }
 
 /// What `mix format` writes for a file: `format_string_with/2` followed by a newline.
@@ -87,5 +93,11 @@ pub fn format_with(src: &str, options: &Options) -> Result<String, String> {
 
 /// `format_with/2` at the given width, with the default options.
 pub fn format(src: &str, width: usize) -> Result<String, String> {
-    format_with(src, &Options { line_width: width, ..Options::default() })
+    format_with(
+        src,
+        &Options {
+            line_width: width,
+            ..Options::default()
+        },
+    )
 }

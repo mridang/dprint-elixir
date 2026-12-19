@@ -260,7 +260,10 @@ pub fn container_doc_with_limit<T>(
     opts: ContainerOpts<'_>,
 ) -> (Doc, Width) {
     if items.is_empty() {
-        assert!(tail.is_none(), "an improper container needs at least one item");
+        assert!(
+            tail.is_none(),
+            "an improper container needs at least one item"
+        );
         return (concat(left, right), limit);
     }
 
@@ -473,7 +476,7 @@ fn format_stack<'a>(
                     break;
                 }
                 Doc::Cons(x, y) => {
-                    stack.push(Entry::Item(i, m, &**y));
+                    stack.push(Entry::Item(i, m, y));
                     doc = &**x;
                 }
                 Doc::Color(x, c) => {
@@ -531,8 +534,8 @@ fn format_stack<'a>(
                 }
                 Doc::Group(x, GroupMode::Inherit) if m == Mode::Break => doc = &**x,
                 Doc::Group(x, GroupMode::Optimistic) if m == Mode::Flat => {
-                    let flat = w.is_none()
-                        || fits(w, k, false, Some((i, Mode::Flat, &**x)), &stack[..]);
+                    let flat =
+                        w.is_none() || fits(w, k, false, Some((i, Mode::Flat, &**x)), &stack[..]);
                     stack.push(Entry::GroupOver);
                     m = if flat { Mode::Flat } else { Mode::Break };
                     doc = &**x;
@@ -612,14 +615,10 @@ fn fits<'a>(
         match (doc, m) {
             (Doc::Fits(x, FitsMode::Disabled), _) => cur = Some((i, Mode::FlatNoBreak, &**x)),
             (Doc::Fits(x, _), Mode::FlatNoBreak) => cur = Some((i, Mode::FlatNoBreak, &**x)),
-            (Doc::Group(x, GroupMode::Pessimistic), _) => {
-                cur = Some((i, Mode::FlatNoBreak, &**x))
-            }
+            (Doc::Group(x, GroupMode::Pessimistic), _) => cur = Some((i, Mode::FlatNoBreak, &**x)),
             (Doc::Group(x, _), Mode::FlatNoBreak) => cur = Some((i, Mode::FlatNoBreak, &**x)),
             (Doc::Fits(x, FitsMode::Enabled), _) => cur = Some((i, Mode::BreakNoFlat, &**x)),
-            (Doc::Group(x, GroupMode::Optimistic), _) => {
-                cur = Some((i, Mode::BreakNoFlat, &**x))
-            }
+            (Doc::Group(x, GroupMode::Optimistic), _) => cur = Some((i, Mode::BreakNoFlat, &**x)),
             (Doc::Force(x), Mode::BreakNoFlat) => cur = Some((i, Mode::BreakNoFlat, &**x)),
             (Doc::Break(..), Mode::BreakNoFlat) => return true,
             (Doc::Line, Mode::BreakNoFlat) => return true,
@@ -646,7 +645,7 @@ fn fits<'a>(
             (Doc::Nest(x, _, NestMode::Break), _) => cur = Some((i, m, &**x)),
             (Doc::Nest(x, j, _), _) => cur = Some((apply_nesting(i, k, *j), m, &**x)),
             (Doc::Cons(x, y), _) => {
-                extra.push(Entry::Item(i, m, &**y));
+                extra.push(Entry::Item(i, m, y));
                 cur = Some((i, m, &**x));
             }
             (Doc::Group(x, _), _) => {
@@ -718,23 +717,36 @@ mod tests {
 
     #[test]
     fn strict_break_doc() {
-        assert_eq!(break_("break"), Doc::Break("break".into(), BreakKind::Strict));
+        assert_eq!(
+            break_("break"),
+            Doc::Break("break".into(), BreakKind::Strict)
+        );
         assert_eq!(break_(""), Doc::Break("".into(), BreakKind::Strict));
         assert_eq!(render(break_("_"), Some(80)), "_");
         assert_eq!(
-            render(glue("foo".into(), " ", glue("bar".into(), " ", "baz".into())), Some(10)),
+            render(
+                glue("foo".into(), " ", glue("bar".into(), " ", "baz".into())),
+                Some(10)
+            ),
             "foo\nbar\nbaz"
         );
     }
 
     #[test]
     fn flex_break_doc() {
-        assert_eq!(flex_break("break"), Doc::Break("break".into(), BreakKind::Flex));
+        assert_eq!(
+            flex_break("break"),
+            Doc::Break("break".into(), BreakKind::Flex)
+        );
         assert_eq!(flex_break(""), Doc::Break("".into(), BreakKind::Flex));
         assert_eq!(render(flex_break("_"), Some(80)), "_");
         assert_eq!(
             render(
-                flex_glue("foo".into(), " ", flex_glue("bar".into(), " ", "baz".into())),
+                flex_glue(
+                    "foo".into(),
+                    " ",
+                    flex_glue("bar".into(), " ", "baz".into())
+                ),
                 Some(10)
             ),
             "foo bar\nbaz"
@@ -745,16 +757,25 @@ mod tests {
     fn glue_doc() {
         assert_eq!(
             glue("a".into(), "->", "b".into()),
-            concat("a".into(), concat(Doc::Break("->".into(), BreakKind::Strict), "b".into()))
+            concat(
+                "a".into(),
+                concat(Doc::Break("->".into(), BreakKind::Strict), "b".into())
+            )
         );
-        assert_eq!(glue("a".into(), " ", "b".into()), glue("a".into(), " ", "b".into()));
+        assert_eq!(
+            glue("a".into(), " ", "b".into()),
+            glue("a".into(), " ", "b".into())
+        );
     }
 
     #[test]
     fn flex_glue_doc() {
         assert_eq!(
             flex_glue("a".into(), "->", "b".into()),
-            concat("a".into(), concat(Doc::Break("->".into(), BreakKind::Flex), "b".into()))
+            concat(
+                "a".into(),
+                concat(Doc::Break("->".into(), BreakKind::Flex), "b".into())
+            )
         );
     }
 
@@ -786,13 +807,33 @@ mod tests {
             Doc::Nest(Box::new(Doc::Nil), Nesting::Level(1), NestMode::Always)
         );
         assert_eq!(nest(empty(), Nesting::Level(0), NestMode::Always), Doc::Nil);
-        assert_eq!(render(nest("a".into(), Nesting::Level(1), NestMode::Always), Some(80)), "a");
         assert_eq!(
-            render(nest(glue("a".into(), " ", "b".into()), Nesting::Level(1), NestMode::Always), Some(2)),
+            render(
+                nest("a".into(), Nesting::Level(1), NestMode::Always),
+                Some(80)
+            ),
+            "a"
+        );
+        assert_eq!(
+            render(
+                nest(
+                    glue("a".into(), " ", "b".into()),
+                    Nesting::Level(1),
+                    NestMode::Always
+                ),
+                Some(2)
+            ),
             "a\n b"
         );
         assert_eq!(
-            render(nest(line_between("a".into(), "b".into()), Nesting::Level(1), NestMode::Always), Some(20)),
+            render(
+                nest(
+                    line_between("a".into(), "b".into()),
+                    Nesting::Level(1),
+                    NestMode::Always
+                ),
+                Some(20)
+            ),
             "a\n b"
         );
     }
@@ -804,13 +845,33 @@ mod tests {
             Doc::Nest(Box::new(Doc::Nil), Nesting::Level(1), NestMode::Break)
         );
         assert_eq!(nest(empty(), Nesting::Level(0), NestMode::Break), Doc::Nil);
-        assert_eq!(render(nest("a".into(), Nesting::Level(1), NestMode::Break), Some(80)), "a");
         assert_eq!(
-            render(nest(glue("a".into(), " ", "b".into()), Nesting::Level(1), NestMode::Break), Some(2)),
+            render(
+                nest("a".into(), Nesting::Level(1), NestMode::Break),
+                Some(80)
+            ),
+            "a"
+        );
+        assert_eq!(
+            render(
+                nest(
+                    glue("a".into(), " ", "b".into()),
+                    Nesting::Level(1),
+                    NestMode::Break
+                ),
+                Some(2)
+            ),
             "a\n b"
         );
         assert_eq!(
-            render(nest(line_between("a".into(), "b".into()), Nesting::Level(1), NestMode::Break), Some(20)),
+            render(
+                nest(
+                    line_between("a".into(), "b".into()),
+                    Nesting::Level(1),
+                    NestMode::Break
+                ),
+                Some(20)
+            ),
             "a\nb"
         );
     }
@@ -821,13 +882,39 @@ mod tests {
             nest(empty(), Nesting::Cursor, NestMode::Always),
             Doc::Nest(Box::new(Doc::Nil), Nesting::Cursor, NestMode::Always)
         );
-        assert_eq!(render(nest("a".into(), Nesting::Cursor, NestMode::Always), Some(80)), "a");
         assert_eq!(
-            render(concat("prefix ".into(), nest(glue("a".into(), " ", "b".into()), Nesting::Cursor, NestMode::Always)), Some(2)),
+            render(
+                nest("a".into(), Nesting::Cursor, NestMode::Always),
+                Some(80)
+            ),
+            "a"
+        );
+        assert_eq!(
+            render(
+                concat(
+                    "prefix ".into(),
+                    nest(
+                        glue("a".into(), " ", "b".into()),
+                        Nesting::Cursor,
+                        NestMode::Always
+                    )
+                ),
+                Some(2)
+            ),
             "prefix a\n       b"
         );
         assert_eq!(
-            render(concat("prefix ".into(), nest(line_between("a".into(), "b".into()), Nesting::Cursor, NestMode::Always)), Some(2)),
+            render(
+                concat(
+                    "prefix ".into(),
+                    nest(
+                        line_between("a".into(), "b".into()),
+                        Nesting::Cursor,
+                        NestMode::Always
+                    )
+                ),
+                Some(2)
+            ),
             "prefix a\n       b"
         );
     }
@@ -838,13 +925,38 @@ mod tests {
             nest(empty(), Nesting::Reset, NestMode::Always),
             Doc::Nest(Box::new(Doc::Nil), Nesting::Reset, NestMode::Always)
         );
-        assert_eq!(render(nest("a".into(), Nesting::Reset, NestMode::Always), Some(80)), "a");
         assert_eq!(
-            render(nest(nest(glue("a".into(), " ", "b".into()), Nesting::Reset, NestMode::Always), Nesting::Level(10), NestMode::Always), Some(2)),
+            render(nest("a".into(), Nesting::Reset, NestMode::Always), Some(80)),
+            "a"
+        );
+        assert_eq!(
+            render(
+                nest(
+                    nest(
+                        glue("a".into(), " ", "b".into()),
+                        Nesting::Reset,
+                        NestMode::Always
+                    ),
+                    Nesting::Level(10),
+                    NestMode::Always
+                ),
+                Some(2)
+            ),
             "a\nb"
         );
         assert_eq!(
-            render(nest(nest(line_between("a".into(), "b".into()), Nesting::Reset, NestMode::Always), Nesting::Level(10), NestMode::Always), Some(2)),
+            render(
+                nest(
+                    nest(
+                        line_between("a".into(), "b".into()),
+                        Nesting::Reset,
+                        NestMode::Always
+                    ),
+                    Nesting::Level(10),
+                    NestMode::Always
+                ),
+                Some(2)
+            ),
             "a\nb"
         );
     }
@@ -852,7 +964,10 @@ mod tests {
     #[test]
     fn color_doc_test() {
         assert_eq!(color_doc(empty(), "atom", &[]), empty());
-        assert_eq!(color_doc(empty(), "atom", &[("regex", "\x1b[31m")]), empty());
+        assert_eq!(
+            color_doc(empty(), "atom", &[("regex", "\x1b[31m")]),
+            empty()
+        );
 
         let colors = [("atom", "\x1b[31m")];
         let expected = concat(
@@ -873,33 +988,64 @@ mod tests {
 
         let colors = [("atom", "\x1b[36m")];
         assert_eq!(
-            render(glue(color_doc("AA".into(), "atom", &colors), " ", "BB".into()), Some(5)),
+            render(
+                glue(color_doc("AA".into(), "atom", &colors), " ", "BB".into()),
+                Some(5)
+            ),
             "\x1b[36mAA\x1b[0m BB"
         );
         assert_eq!(
-            render(glue(color_doc("AA".into(), "atom", &colors), " ", "BB".into()), Some(3)),
+            render(
+                glue(color_doc("AA".into(), "atom", &colors), " ", "BB".into()),
+                Some(3)
+            ),
             "\x1b[36mAA\x1b[0m\nBB"
         );
         assert_eq!(
-            render(glue("AA".into(), " ", color_doc("BB".into(), "atom", &colors)), Some(6)),
+            render(
+                glue("AA".into(), " ", color_doc("BB".into(), "atom", &colors)),
+                Some(6)
+            ),
             "AA \x1b[36mBB\x1b[0m"
         );
     }
 
     #[test]
     fn line_doc() {
-        assert_eq!(line_between("a".into(), "b".into()), concat("a".into(), concat(Doc::Line, "b".into())));
         assert_eq!(
-            render(line_between(glue("aaa".into(), " ", "bbb".into()), glue("ccc".into(), " ", "ddd".into())), Some(10)),
+            line_between("a".into(), "b".into()),
+            concat("a".into(), concat(Doc::Line, "b".into()))
+        );
+        assert_eq!(
+            render(
+                line_between(
+                    glue("aaa".into(), " ", "bbb".into()),
+                    glue("ccc".into(), " ", "ddd".into())
+                ),
+                Some(10)
+            ),
             "aaa bbb\nccc ddd"
         );
     }
 
     #[test]
     fn group_doc() {
-        assert_eq!(group("ab".into()), Doc::Group(Box::new("ab".into()), GroupMode::Normal));
-        assert_eq!(group(empty()), Doc::Group(Box::new(Doc::Nil), GroupMode::Normal));
-        let doc = concat(glue(glue(glue("hello".into(), "", "a".into()), "", "b".into()), "", "c".into()), "d".into());
+        assert_eq!(
+            group("ab".into()),
+            Doc::Group(Box::new("ab".into()), GroupMode::Normal)
+        );
+        assert_eq!(
+            group(empty()),
+            Doc::Group(Box::new(Doc::Nil), GroupMode::Normal)
+        );
+        let doc = concat(
+            glue(
+                glue(glue("hello".into(), "", "a".into()), "", "b".into()),
+                "",
+                "c".into(),
+            ),
+            "d".into(),
+        );
         assert_eq!(render(group(doc), Some(5)), "hello\na\nb\ncd");
     }
 
@@ -913,11 +1059,23 @@ mod tests {
             "hello\na\nb\nc"
         );
         assert_eq!(
-            render(group(glue(group(doc.clone()), " ", "c".into())).pipe(|d| glue(d, " ", "d".into())), Some(10)),
+            render(
+                group(glue(group(doc.clone()), " ", "c".into())).pipe(|d| glue(d, " ", "d".into())),
+                Some(10)
+            ),
             "hello a b\nc\nd"
         );
         assert_eq!(
-            render(glue(group_with(doc.clone(), GroupMode::Optimistic), " ", "c".into()).pipe(|d| group(d)).pipe(|d| glue(d, " ", "d".into())), Some(10)),
+            render(
+                glue(
+                    group_with(doc.clone(), GroupMode::Optimistic),
+                    " ",
+                    "c".into()
+                )
+                .pipe(group)
+                .pipe(|d| glue(d, " ", "d".into())),
+                Some(10)
+            ),
             "hello\na\nb c d"
         );
         assert_eq!(
@@ -936,18 +1094,32 @@ mod tests {
     fn optimistic_groups_fit_their_own_content_when_parent_breaks() {
         let child = glue("a".into(), " ", "b".into());
         assert_eq!(
-            render(group(glue("hello".into(), " ", group(child.clone()))), Some(5)),
+            render(
+                group(glue("hello".into(), " ", group(child.clone()))),
+                Some(5)
+            ),
             "hello\na b"
         );
         assert_eq!(
-            render(group(glue("hello".into(), " ", group_with(child, GroupMode::Optimistic))), Some(5)),
+            render(
+                group(glue(
+                    "hello".into(),
+                    " ",
+                    group_with(child, GroupMode::Optimistic)
+                )),
+                Some(5)
+            ),
             "hello\na b"
         );
     }
 
     #[test]
     fn no_limit_doc() {
-        let doc = no_limit(group(glue(glue("hello".into(), " ", "a".into()), " ", "b".into())));
+        let doc = no_limit(group(glue(
+            glue("hello".into(), " ", "a".into()),
+            " ",
+            "b".into(),
+        )));
         assert_eq!(render(doc.clone(), Some(5)), "hello a b");
         assert_eq!(render(doc, None), "hello a b");
     }
@@ -958,23 +1130,52 @@ mod tests {
 
         let doc = concat_all(vec![collapse_lines(2), line(), line(), line()]);
         assert_eq!(render(doc.clone(), Some(10)), "\n\n");
-        assert_eq!(render(nest(doc, Nesting::Level(2), NestMode::Always), Some(10)), "\n\n  ");
+        assert_eq!(
+            render(nest(doc, Nesting::Level(2), NestMode::Always), Some(10)),
+            "\n\n  "
+        );
 
         let doc = concat_all(vec![collapse_lines(2), line(), line()]);
         assert_eq!(render(doc.clone(), Some(10)), "\n\n");
-        assert_eq!(render(nest(doc, Nesting::Level(2), NestMode::Always), Some(10)), "\n\n  ");
+        assert_eq!(
+            render(nest(doc, Nesting::Level(2), NestMode::Always), Some(10)),
+            "\n\n  "
+        );
 
         let doc = concat_all(vec![collapse_lines(2), line()]);
         assert_eq!(render(doc.clone(), Some(10)), "\n");
-        assert_eq!(render(nest(doc, Nesting::Level(2), NestMode::Always), Some(10)), "\n  ");
+        assert_eq!(
+            render(nest(doc, Nesting::Level(2), NestMode::Always), Some(10)),
+            "\n  "
+        );
 
-        let doc = concat_all(vec![collapse_lines(2), line(), "".into(), line(), "".into(), line()]);
+        let doc = concat_all(vec![
+            collapse_lines(2),
+            line(),
+            "".into(),
+            line(),
+            "".into(),
+            line(),
+        ]);
         assert_eq!(render(doc.clone(), Some(10)), "\n\n");
-        assert_eq!(render(nest(doc, Nesting::Level(2), NestMode::Always), Some(10)), "\n\n  ");
+        assert_eq!(
+            render(nest(doc, Nesting::Level(2), NestMode::Always), Some(10)),
+            "\n\n  "
+        );
 
-        let doc = concat_all(vec![collapse_lines(2), line(), "foo".into(), line(), "bar".into(), line()]);
+        let doc = concat_all(vec![
+            collapse_lines(2),
+            line(),
+            "foo".into(),
+            line(),
+            "bar".into(),
+            line(),
+        ]);
         assert_eq!(render(doc.clone(), Some(10)), "\nfoo\nbar\n");
-        assert_eq!(render(nest(doc, Nesting::Level(2), NestMode::Always), Some(10)), "\n  foo\n  bar\n  ");
+        assert_eq!(
+            render(nest(doc, Nesting::Level(2), NestMode::Always), Some(10)),
+            "\n  foo\n  bar\n  "
+        );
     }
 
     #[test]
@@ -984,20 +1185,44 @@ mod tests {
 
         let doc = force_unfit(glue(glue("hello".into(), " ", "a".into()), " ", "b".into()));
         assert_eq!(render(doc.clone(), Some(20)), "hello\na\nb");
-        assert_eq!(render(glue(doc.clone(), " ", "c".into()).pipe(group), Some(20)), "hello\na\nb\nc");
         assert_eq!(
-            render(glue(group_with(doc.clone(), GroupMode::Optimistic), " ", "c".into()).pipe(group).pipe(|d| glue(d, " ", "d".into())), Some(20)),
+            render(glue(doc.clone(), " ", "c".into()).pipe(group), Some(20)),
+            "hello\na\nb\nc"
+        );
+        assert_eq!(
+            render(
+                glue(
+                    group_with(doc.clone(), GroupMode::Optimistic),
+                    " ",
+                    "c".into()
+                )
+                .pipe(group)
+                .pipe(|d| glue(d, " ", "d".into())),
+                Some(20)
+            ),
             "hello\na\nb c d"
         );
         assert_eq!(
-            render(glue(group_with(doc.clone(), GroupMode::Optimistic), " ", "c".into()).pipe(|d| group_with(d, GroupMode::Pessimistic)).pipe(|d| glue(d, " ", "d".into())), Some(20)),
+            render(
+                glue(
+                    group_with(doc.clone(), GroupMode::Optimistic),
+                    " ",
+                    "c".into()
+                )
+                .pipe(|d| group_with(d, GroupMode::Pessimistic))
+                .pipe(|d| glue(d, " ", "d".into())),
+                Some(20)
+            ),
             "hello\na\nb c\nd"
         );
     }
 
     #[test]
     fn formatting_groups_with_lines() {
-        let doc = line_between(glue("a".into(), " ", "b".into()), glue("hello".into(), " ", "world".into()));
+        let doc = line_between(
+            glue("a".into(), " ", "b".into()),
+            glue("hello".into(), " ", "world".into()),
+        );
         assert_eq!(render(group(doc.clone()), Some(5)), "a\nb\nhello\nworld");
         assert_eq!(render(group(doc), Some(100)), "a b\nhello world");
     }
@@ -1005,17 +1230,19 @@ mod tests {
     #[test]
     fn formatting_with_infinity() {
         let s = "x".repeat(50);
-        let doc = group(
+        let doc = group(glue(
             glue(
                 glue(
-                    glue(glue(s.as_str().into(), ";", s.as_str().into()), ";", s.as_str().into()),
+                    glue(s.as_str().into(), ";", s.as_str().into()),
                     ";",
                     s.as_str().into(),
                 ),
                 ";",
                 s.as_str().into(),
             ),
-        );
+            ";",
+            s.as_str().into(),
+        ));
         assert_eq!(
             render(doc, None),
             [s.as_str(), ";", &s, ";", &s, ";", &s, ";", &s].concat()
@@ -1030,11 +1257,26 @@ mod tests {
         assert_eq!(render(sm(&["a".into()], None), Some(80)), "[a]");
         assert_eq!(render(sm(&["a".into(), empty()], None), Some(80)), "[a]");
         assert_eq!(render(sm(&[empty(), "a".into()], None), Some(80)), "[a]");
-        assert_eq!(render(sm(&["a".into(), empty(), "b".into()], None), Some(80)), "[a, b]");
-        assert_eq!(render(sm(&[empty(), "a".into(), "b".into()], None), Some(80)), "[a, b]");
-        assert_eq!(render(sm(&["a".into(), "b".into(), empty()], None), Some(80)), "[a, b]");
-        assert_eq!(render(sm(&["a".into(), "b".into()], Some(&"c".into())), Some(80)), "[a, b | c]");
-        assert_eq!(render(sm(&["a".into()], Some(&"b".into())), Some(80)), "[a | b]");
+        assert_eq!(
+            render(sm(&["a".into(), empty(), "b".into()], None), Some(80)),
+            "[a, b]"
+        );
+        assert_eq!(
+            render(sm(&[empty(), "a".into(), "b".into()], None), Some(80)),
+            "[a, b]"
+        );
+        assert_eq!(
+            render(sm(&["a".into(), "b".into(), empty()], None), Some(80)),
+            "[a, b]"
+        );
+        assert_eq!(
+            render(sm(&["a".into(), "b".into()], Some(&"c".into())), Some(80)),
+            "[a, b | c]"
+        );
+        assert_eq!(
+            render(sm(&["a".into()], Some(&"b".into())), Some(80)),
+            "[a | b]"
+        );
         assert_eq!(render(sm(&["a".into()], Some(&empty())), Some(80)), "[a]");
         assert_eq!(render(sm(&[empty()], Some(&"b".into())), Some(80)), "[b]");
     }
@@ -1059,13 +1301,32 @@ mod tests {
         let fun = |n: &i32, _: Width| Doc::Text(n.to_string());
         let items: Vec<i32> = (1..=5).collect();
 
-        let doc = container_doc("[".into(), &items, None, "]".into(), None, fun, ContainerOpts::default());
+        let doc = container_doc(
+            "[".into(),
+            &items,
+            None,
+            "]".into(),
+            None,
+            fun,
+            ContainerOpts::default(),
+        );
         assert_eq!(format(&doc, Some(5)), "[1,\n 2,\n 3,\n 4,\n 5]");
 
-        let doc = container_doc("[".into(), &items, None, "]".into(), Some(3), fun, ContainerOpts::default());
+        let doc = container_doc(
+            "[".into(),
+            &items,
+            None,
+            "]".into(),
+            Some(3),
+            fun,
+            ContainerOpts::default(),
+        );
         assert_eq!(format(&doc, Some(20)), "[1, 2, 3, ...]");
 
-        let opts = ContainerOpts { separator: "!", ..ContainerOpts::default() };
+        let opts = ContainerOpts {
+            separator: "!",
+            ..ContainerOpts::default()
+        };
         let doc = container_doc("[".into(), &items, None, "]".into(), Some(3), fun, opts);
         assert_eq!(format(&doc, Some(20)), "[1! 2! 3! ...]");
     }

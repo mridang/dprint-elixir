@@ -5,7 +5,7 @@
 //! `Meta` is a keyword list, so the formatter's `meta[:key]` and `Keyword.get/3`
 //! calls map onto `Meta::get`.
 
-use crate::tokenizer::Comment;
+use crate::ast::Comment;
 
 /// A metadata value. Keyword lists nested in metadata (such as `:closing`) are `Kw`.
 #[derive(Debug, Clone, PartialEq)]
@@ -105,23 +105,39 @@ pub enum Q {
     /// A 2-tuple literal inside a literal wrapper, or a keyword/association pair.
     Tuple2(Box<Q>, Box<Q>),
     /// `{form, meta, args}`.
-    Node { form: Box<Q>, meta: Meta, args: Args },
+    Node {
+        form: Box<Q>,
+        meta: Meta,
+        args: Args,
+    },
 }
 
 impl Q {
     /// `{form, meta, args}` with a form that is an atom.
     pub fn node(form: &str, meta: Meta, args: Vec<Q>) -> Q {
-        Q::Node { form: Box::new(Q::Atom(form.to_string())), meta, args: Args::List(args) }
+        Q::Node {
+            form: Box::new(Q::Atom(form.to_string())),
+            meta,
+            args: Args::List(args),
+        }
     }
 
     /// `{form, meta, args}` where the form is itself a quoted expression.
     pub fn node_form(form: Q, meta: Meta, args: Vec<Q>) -> Q {
-        Q::Node { form: Box::new(form), meta, args: Args::List(args) }
+        Q::Node {
+            form: Box::new(form),
+            meta,
+            args: Args::List(args),
+        }
     }
 
     /// A variable `{name, meta, context}`.
     pub fn var(name: &str, meta: Meta, context: &str) -> Q {
-        Q::Node { form: Box::new(Q::Atom(name.to_string())), meta, args: Args::Context(context.to_string()) }
+        Q::Node {
+            form: Box::new(Q::Atom(name.to_string())),
+            meta,
+            args: Args::Context(context.to_string()),
+        }
     }
 
     /// A literal wrapped by the literal encoder: `{:__block__, meta, [lit]}`.

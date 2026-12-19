@@ -35,11 +35,18 @@ fn format_case(case: &Value) -> Result<String, String> {
 
 #[test]
 fn elixir_formatter_fixtures() {
-    let cases: Vec<Value> = serde_json::from_str(include_str!("fixtures/elixir_formatter.json")).unwrap();
+    let cases: Vec<Value> =
+        serde_json::from_str(include_str!("fixtures/elixir_formatter.json")).unwrap();
     let skipped: Vec<String> = cases
         .iter()
-        .filter(|c| !supported(&c))
-        .map(|c| format!("{} :: {}", c["file"].as_str().unwrap(), c["name"].as_str().unwrap()))
+        .filter(|c| !supported(c))
+        .map(|c| {
+            format!(
+                "{} :: {}",
+                c["file"].as_str().unwrap(),
+                c["name"].as_str().unwrap()
+            )
+        })
         .collect();
     let checked: Vec<&Value> = cases.iter().filter(supported).collect();
     let mut failing = Vec::new();
@@ -68,10 +75,21 @@ fn elixir_formatter_fixtures() {
                 ));
             }
         }
-        std::fs::write(std::path::Path::new(&dir).join("fixture_failures.txt"), report).unwrap();
+        std::fs::write(
+            std::path::Path::new(&dir).join("fixture_failures.txt"),
+            report,
+        )
+        .unwrap();
     }
-    println!("fixtures: {}/{} passed", checked.len() - failing.len(), checked.len());
-    println!("fixtures skipped (function-valued options, not expressible in a plugin config): {}", skipped.len());
+    println!(
+        "fixtures: {}/{} passed",
+        checked.len() - failing.len(),
+        checked.len()
+    );
+    println!(
+        "fixtures skipped (function-valued options, not expressible in a plugin config): {}",
+        skipped.len()
+    );
     for name in &skipped {
         println!("  skipped: {name}");
     }
@@ -86,14 +104,16 @@ fn elixir_formatter_fixtures() {
 
 #[test]
 fn fixture_inputs_never_panic_or_hang_when_truncated() {
-    let cases: Vec<Value> = serde_json::from_str(include_str!("fixtures/elixir_formatter.json")).unwrap();
+    let cases: Vec<Value> =
+        serde_json::from_str(include_str!("fixtures/elixir_formatter.json")).unwrap();
     let inputs: Vec<&str> = cases.iter().map(|c| c["input"].as_str().unwrap()).collect();
     support::assert_no_panic_or_hang(&inputs, 4);
 }
 
 #[test]
 fn fixture_outputs_are_idempotent() {
-    let cases: Vec<Value> = serde_json::from_str(include_str!("fixtures/elixir_formatter.json")).unwrap();
+    let cases: Vec<Value> =
+        serde_json::from_str(include_str!("fixtures/elixir_formatter.json")).unwrap();
     let inputs: Vec<&str> = cases.iter().map(|c| c["input"].as_str().unwrap()).collect();
     support::assert_idempotent(&inputs);
 }

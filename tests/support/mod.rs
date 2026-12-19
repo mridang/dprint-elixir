@@ -50,13 +50,17 @@ fn panic_message(payload: Box<dyn std::any::Any + Send>) -> String {
 /// Up to `count` cut points of `src`, chosen by a fixed-seed generator so that a failure reproduces.
 /// Each cut is moved back to a character boundary, so every prefix is valid UTF-8.
 pub fn truncations(src: &str, count: usize, seed: u64) -> Vec<&str> {
-    let mut state = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+    let mut state = seed
+        .wrapping_mul(6364136223846793005)
+        .wrapping_add(1442695040888963407);
     let mut cuts = Vec::with_capacity(count);
     for _ in 0..count {
         if src.is_empty() {
             break;
         }
-        state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        state = state
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         let mut at = (state >> 33) as usize % (src.len() + 1);
         while !src.is_char_boundary(at) {
             at -= 1;
@@ -78,7 +82,12 @@ pub fn assert_no_panic_or_hang(inputs: &[&str], cuts: usize) {
             }
         }
     }
-    assert!(bad.is_empty(), "{} truncated inputs panic or hang:\n{}", bad.len(), bad.join("\n"));
+    assert!(
+        bad.is_empty(),
+        "{} truncated inputs panic or hang:\n{}",
+        bad.len(),
+        bad.join("\n")
+    );
 }
 
 /// Indices of the inputs whose output, formatted again, differs from the first output.
@@ -102,7 +111,12 @@ pub fn assert_idempotent(inputs: &[&str]) {
         .into_iter()
         .map(|index| format!("{:?}", inputs[index]))
         .collect();
-    assert!(bad.is_empty(), "{} inputs are not idempotent:\n{}", bad.len(), bad.join("\n"));
+    assert!(
+        bad.is_empty(),
+        "{} inputs are not idempotent:\n{}",
+        bad.len(),
+        bad.join("\n")
+    );
 }
 
 /// The allow-list `tests/known_gaps.txt`. Each line reads `<check> <width> <key>`, where `check` is

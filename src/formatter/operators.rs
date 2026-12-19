@@ -62,14 +62,15 @@ pub const RIGHT_NEW_LINE_BEFORE_BINARY_OPERATORS: &[&str] = &["|", "when"];
 pub const REQUIRED_PARENS_LOGICAL_BINARY_OPERANDS: &[&str] =
     &["|||", "||", "or", "&&&", "&&", "and"];
 /// `@next_break_fits_operators`.
-pub const NEXT_BREAK_FITS_OPERATORS: &[&str] =
-    &["<-", "==", "!=", "=~", "===", "!==", "<", ">", "<=", ">=", "=", "::"];
+pub const NEXT_BREAK_FITS_OPERATORS: &[&str] = &[
+    "<-", "==", "!=", "=~", "===", "!==", "<", ">", "<=", ">=", "=", "::",
+];
 /// `@required_parens_even_when_parent`.
 pub const REQUIRED_PARENS_EVEN_WHEN_PARENT: &[&str] = &["--", "---"];
 /// `@required_parens_on_binary_operands`.
 pub const REQUIRED_PARENS_ON_BINARY_OPERANDS: &[&str] = &[
-    "<<<", ">>>", "|>", "<~", "~>", "<<~", "~>>", "<~>", "<|>", "in", "^^^", "//", "++", "--", "+++",
-    "---", "<>", "..",
+    "<<<", ">>>", "|>", "<~", "~>", "<<~", "~>>", "<~>", "<|>", "in", "^^^", "//", "++", "--",
+    "+++", "---", "<>", "..",
 ];
 /// `@no_space_binary_operators`.
 pub const NO_SPACE_BINARY_OPERATORS: &[&str] = &["..", "//"];
@@ -107,7 +108,9 @@ pub fn binary_op_to_algebra(
     state: State,
 ) -> (Doc, State) {
     let nesting = state.operand_nesting;
-    binary_op_to_algebra_nesting(op, op_string, meta, left_arg, right_arg, context, state, nesting)
+    binary_op_to_algebra_nesting(
+        op, op_string, meta, left_arg, right_arg, context, state, nesting,
+    )
 }
 
 /// `binary_op_to_algebra/8`.
@@ -126,7 +129,12 @@ fn binary_op_to_algebra_nesting(
     // as in &//2, which is wrapped in parens as it may otherwise be read
     // as part of the previous operator
     if op == "/" {
-        if let Q::Node { form, args: Args::Context(_), .. } = left_arg {
+        if let Q::Node {
+            form,
+            args: Args::Context(_),
+            ..
+        } = left_arg
+        {
             if is_atom(form, "/") {
                 let (doc, state) = unary_op_to_algebra("//", right_arg, context, state);
                 return (wrap_in_parens(doc), state);
@@ -144,15 +152,24 @@ fn binary_op_to_algebra_nesting(
 
     // (! left) in right and (not left) in right
     if op == "in" && op_string == "in" {
-        if let Q::Node { form, args: Args::List(inner), .. } = left_arg {
+        if let Q::Node {
+            form,
+            args: Args::List(inner),
+            ..
+        } = left_arg
+        {
             if (is_atom(form, "not") || is_atom(form, "!")) && inner.len() == 1 {
                 let wrapped = Q::node("__block__", Meta::default(), vec![left_arg.clone()]);
-                return binary_op_to_algebra_nesting(op, op_string, meta, &wrapped, right_arg, context, state, nesting);
+                return binary_op_to_algebra_nesting(
+                    op, op_string, meta, &wrapped, right_arg, context, state, nesting,
+                );
             }
         }
     }
 
-    binary_op_default(op, op_string, meta, left_arg, right_arg, context, state, nesting)
+    binary_op_default(
+        op, op_string, meta, left_arg, right_arg, context, state, nesting,
+    )
 }
 
 /// The clause for `|` and `when`: right associative operators that start on a new line.
@@ -171,10 +188,16 @@ fn binary_op_right_new_line(
     let right_context = right_op_context(context);
 
     let min_line = match left_arg {
-        Q::Node { meta: left_meta, .. } => line_of(left_meta),
+        Q::Node {
+            meta: left_meta, ..
+        } => line_of(left_meta),
         _ => line_of(meta),
     };
-    let mut operands = vec![Operand { kind: OperandKind::Root, context: left_context, arg: left_arg.clone() }];
+    let mut operands = vec![Operand {
+        kind: OperandKind::Root,
+        context: left_context,
+        arg: left_arg.clone(),
+    }];
     let max_line = unwrap_right(right_arg, op, meta, right_context, &mut operands);
 
     let (doc, state) = operand_to_algebra_with_comments(
@@ -186,8 +209,15 @@ fn binary_op_right_new_line(
         state,
         |operand, _rest, state| {
             if operand.kind == OperandKind::Root {
-                let (doc, state) =
-                    binary_operand_to_algebra(&operand.arg, operand.context, state, op, op_info, OperandKind::Left, 2);
+                let (doc, state) = binary_operand_to_algebra(
+                    &operand.arg,
+                    operand.context,
+                    state,
+                    op,
+                    op_info,
+                    OperandKind::Left,
+                    2,
+                );
                 ((doc, empty(), 1), state)
             } else {
                 let (doc, state) = binary_operand_to_algebra(
@@ -205,7 +235,9 @@ fn binary_op_right_new_line(
         },
     );
 
-    if matches!(right_arg, Q::List(items) if keyword(items)) && matches!(context, Ctx::ParensArg | Ctx::NoParensArg) {
+    if matches!(right_arg, Q::List(items) if keyword(items))
+        && matches!(context, Ctx::ParensArg | Ctx::NoParensArg)
+    {
         (wrap_in_parens(doc), state)
     } else {
         (doc, state)
@@ -213,25 +245,50 @@ fn binary_op_right_new_line(
 }
 
 /// The clause for the pipeline operators, which start on the next line when broken.
-fn binary_op_pipeline(op: &str, meta: &Meta, left_arg: &Q, right_arg: &Q, context: Ctx, state: State) -> (Doc, State) {
+fn binary_op_pipeline(
+    op: &str,
+    meta: &Meta,
+    left_arg: &Q,
+    right_arg: &Q,
+    context: Ctx,
+    state: State,
+) -> (Doc, State) {
     let op_info = augmented_binary_op(op).expect("pipeline operators are in the table");
     let left_context = left_op_context(context);
     let right_context = right_op_context(context);
 
     let (mut pipes, min_line) = unwrap_pipes(left_arg, meta, left_context);
-    pipes.push(Operand { kind: OperandKind::Op(op.to_string()), context: right_context, arg: right_arg.clone() });
+    pipes.push(Operand {
+        kind: OperandKind::Op(op.to_string()),
+        context: right_context,
+        arg: right_arg.clone(),
+    });
     let max_line = line_of(meta);
 
-    operand_to_algebra_with_comments(pipes, meta, min_line, max_line, context, state, |operand, _rest, state| {
-        match &operand.kind {
+    operand_to_algebra_with_comments(
+        pipes,
+        meta,
+        min_line,
+        max_line,
+        context,
+        state,
+        |operand, _rest, state| match &operand.kind {
             OperandKind::Root => {
-                let (doc, state) =
-                    binary_operand_to_algebra(&operand.arg, operand.context, state, op, op_info, OperandKind::Left, 2);
+                let (doc, state) = binary_operand_to_algebra(
+                    &operand.arg,
+                    operand.context,
+                    state,
+                    op,
+                    op_info,
+                    OperandKind::Left,
+                    2,
+                );
                 ((doc, empty(), 1), state)
             }
             OperandKind::Op(kind) => {
                 let op_string = format!("{kind} ");
-                let kind_info = augmented_binary_op(kind).expect("pipeline operators are in the table");
+                let kind_info =
+                    augmented_binary_op(kind).expect("pipeline operators are in the table");
                 let (doc, state) = binary_operand_to_algebra(
                     &operand.arg,
                     operand.context,
@@ -244,8 +301,8 @@ fn binary_op_pipeline(op: &str, meta: &Meta, left_arg: &Q, right_arg: &Q, contex
                 ((concat(string(&op_string), doc), empty(), 1), state)
             }
             _ => unreachable!("pipeline operands are roots or pipeline operators"),
-        }
-    })
+        },
+    )
 }
 
 /// The general binary operator clause.
@@ -264,8 +321,24 @@ fn binary_op_default(
     let left_context = left_op_context(context);
     let right_context = right_op_context(context);
 
-    let (left, state) = binary_operand_to_algebra(left_arg, left_context, state, op, op_info, OperandKind::Left, 2);
-    let (right, state) = binary_operand_to_algebra(right_arg, right_context, state, op, op_info, OperandKind::Right, 0);
+    let (left, state) = binary_operand_to_algebra(
+        left_arg,
+        left_context,
+        state,
+        op,
+        op_info,
+        OperandKind::Left,
+        2,
+    );
+    let (right, state) = binary_operand_to_algebra(
+        right_arg,
+        right_context,
+        state,
+        op,
+        op_info,
+        OperandKind::Right,
+        0,
+    );
 
     let (op_string, right) = if NO_SPACE_BINARY_OPERATORS.contains(&op) {
         (op_string.to_string(), group(right))
@@ -273,12 +346,22 @@ fn binary_op_default(
         (format!(" {op_string} "), group(right))
     } else {
         let eol_break = eol(meta, &state);
-        let break_fits = NEXT_BREAK_FITS_OPERATORS.contains(&op) && next_break_fits(right_arg, &state) && !eol_break;
+        let break_fits = NEXT_BREAK_FITS_OPERATORS.contains(&op)
+            && next_break_fits(right_arg, &state)
+            && !eol_break;
         (
             format!(" {op_string}"),
             with_next_break_fits(break_fits, right, |right| {
-                let right = nest(concat(break_(" "), right), Nesting::Level(nesting), NestMode::Break);
-                if eol_break { force_unfit(right) } else { right }
+                let right = nest(
+                    concat(break_(" "), right),
+                    Nesting::Level(nesting),
+                    NestMode::Break,
+                );
+                if eol_break {
+                    force_unfit(right)
+                } else {
+                    right
+                }
             }),
         )
     };
@@ -299,9 +382,19 @@ pub fn binary_operand_to_algebra(
     nesting: usize,
 ) -> (Doc, State) {
     // (! left) in right and (not left) in right
-    if let Q::Node { form, args: Args::List(list), .. } = operand {
+    if let Q::Node {
+        form,
+        args: Args::List(list),
+        ..
+    } = operand
+    {
         if is_atom(form, "__block__") {
-            if let [Q::Node { form: inner_form, args: Args::List(inner), .. }] = list.as_slice() {
+            if let [Q::Node {
+                form: inner_form,
+                args: Args::List(inner),
+                ..
+            }] = list.as_slice()
+            {
                 if parent_op == "in"
                     && side == OperandKind::Left
                     && (is_atom(inner_form, "not") || is_atom(inner_form, "!"))
@@ -316,19 +409,38 @@ pub fn binary_operand_to_algebra(
     }
 
     // |> var and |> var()
-    if let Q::Node { form, meta, args: Args::Context(_) } = operand {
+    if let Q::Node {
+        form,
+        meta,
+        args: Args::Context(_),
+    } = operand
+    {
         if let Q::Atom(_) = form.as_ref() {
-            if state.migrate_call_parens_on_pipe && parent_op == "|>" && side == OperandKind::Right {
-                let operand = Q::Node { form: form.clone(), meta: meta.clone(), args: Args::List(Vec::new()) };
+            if state.migrate_call_parens_on_pipe && parent_op == "|>" && side == OperandKind::Right
+            {
+                let operand = Q::Node {
+                    form: form.clone(),
+                    meta: meta.clone(),
+                    args: Args::List(Vec::new()),
+                };
                 return quoted_to_algebra(&operand, context, state);
             }
         }
     }
 
     // |> var.fun and |> var.fun()
-    if let Q::Node { form, meta, args: Args::List(list) } = operand {
+    if let Q::Node {
+        form,
+        meta,
+        args: Args::List(list),
+    } = operand
+    {
         if let Some((_, Q::Atom(_))) = remote_parts(form) {
-            if list.is_empty() && state.migrate_call_parens_on_pipe && parent_op == "|>" && side == OperandKind::Right {
+            if list.is_empty()
+                && state.migrate_call_parens_on_pipe
+                && parent_op == "|>"
+                && side == OperandKind::Right
+            {
                 let mut meta = meta.clone();
                 if meta.get("closing").is_none() {
                     let mut closing = Meta::default();
@@ -337,13 +449,25 @@ pub fn binary_operand_to_algebra(
                     }
                     meta.put("closing", MetaValue::Kw(closing));
                 }
-                let call = Q::Node { form: form.clone(), meta, args: Args::List(Vec::new()) };
+                let call = Q::Node {
+                    form: form.clone(),
+                    meta,
+                    args: Args::List(Vec::new()),
+                };
                 return quoted_to_algebra(&call, context, state);
             }
         }
     }
 
-    binary_operand_generic(operand, context, state, parent_op, parent_info, side, nesting)
+    binary_operand_generic(
+        operand,
+        context,
+        state,
+        parent_op,
+        parent_info,
+        side,
+        nesting,
+    )
 }
 
 /// The last clause of `binary_operand_to_algebra/7`: operands that are binary operators
@@ -359,39 +483,73 @@ fn binary_operand_generic(
 ) -> (Doc, State) {
     let (parent_assoc, parent_prec) = parent_info;
 
-    if let Q::Node { form, args: Args::List(list), .. } = operand {
-        if let (Q::Atom(op_name), [_, _], Some(((), (_, prec)))) = (form.as_ref(), list.as_slice(), augmented_binary_op_of(form)) {
-            let Q::Node { meta, args: Args::List(parts), .. } = operand else { unreachable!("operands are triples") };
-            let [left, right] = parts.as_slice() else { unreachable!("binary operands have two arguments") };
+    if let Q::Node {
+        form,
+        args: Args::List(list),
+        ..
+    } = operand
+    {
+        if let (Q::Atom(op_name), [_, _], Some(((), (_, prec)))) =
+            (form.as_ref(), list.as_slice(), augmented_binary_op_of(form))
+        {
+            let Q::Node {
+                meta,
+                args: Args::List(parts),
+                ..
+            } = operand
+            else {
+                unreachable!("operands are triples")
+            };
+            let [left, right] = parts.as_slice() else {
+                unreachable!("binary operands have two arguments")
+            };
             let op_string = op_name.clone();
             let op = op_name.as_str();
 
-            if side_matches(parent_assoc, &side) && op == parent_op && !REQUIRED_PARENS_EVEN_WHEN_PARENT.contains(&op) {
-                return binary_op_to_algebra_nesting(op, &op_string, meta, left, right, context, state, nesting);
+            if side_matches(parent_assoc, &side)
+                && op == parent_op
+                && !REQUIRED_PARENS_EVEN_WHEN_PARENT.contains(&op)
+            {
+                return binary_op_to_algebra_nesting(
+                    op, &op_string, meta, left, right, context, state, nesting,
+                );
             }
 
-            let required = (REQUIRED_PARENS_ON_BINARY_OPERANDS.contains(&parent_op) && !NO_SPACE_BINARY_OPERATORS.contains(&op))
-                || (REQUIRED_PARENS_LOGICAL_BINARY_OPERANDS.contains(&op) && REQUIRED_PARENS_LOGICAL_BINARY_OPERANDS.contains(&parent_op))
+            let required = (REQUIRED_PARENS_ON_BINARY_OPERANDS.contains(&parent_op)
+                && !NO_SPACE_BINARY_OPERATORS.contains(&op))
+                || (REQUIRED_PARENS_LOGICAL_BINARY_OPERANDS.contains(&op)
+                    && REQUIRED_PARENS_LOGICAL_BINARY_OPERANDS.contains(&parent_op))
                 || parent_prec > prec
                 || (parent_prec == prec && !side_matches(parent_assoc, &side));
 
             if required {
-                let (doc, state) = binary_op_to_algebra_nesting(op, &op_string, meta, left, right, context, state, 2);
+                let (doc, state) = binary_op_to_algebra_nesting(
+                    op, &op_string, meta, left, right, context, state, 2,
+                );
                 return (wrap_in_parens(doc), state);
             }
 
-            return binary_op_to_algebra_nesting(op, &op_string, meta, left, right, context, state, 2);
+            return binary_op_to_algebra_nesting(
+                op, &op_string, meta, left, right, context, state, 2,
+            );
         }
     }
 
     // {:&, _, [arg]} when not is_integer(arg) and side == :left, and
     // when not is_integer(arg) and parent_assoc == :left and parent_prec > @ampersand_prec
-    if let Q::Node { form, args: Args::List(list), .. } = operand {
-        if is_atom(form, "&") && matches!(list.as_slice(), [arg] if !matches!(arg, Q::Integer(_))) {
-            if side == OperandKind::Left || (parent_assoc == Assoc::Left && parent_prec > AMPERSAND_PREC) {
-                let (doc, state) = quoted_to_algebra(operand, context, state);
-                return (wrap_in_parens(doc), state);
-            }
+    if let Q::Node {
+        form,
+        args: Args::List(list),
+        ..
+    } = operand
+    {
+        if is_atom(form, "&")
+            && matches!(list.as_slice(), [arg] if !matches!(arg, Q::Integer(_)))
+            && (side == OperandKind::Left
+                || (parent_assoc == Assoc::Left && parent_prec > AMPERSAND_PREC))
+        {
+            let (doc, state) = quoted_to_algebra(operand, context, state);
+            return (wrap_in_parens(doc), state);
         }
     }
 
@@ -422,20 +580,39 @@ pub fn unwrap_pipes(left: &Q, meta: &Meta, context: Ctx) -> (Vec<Operand>, i64) 
         let left_context = left_op_context(context);
         let right_context = right_op_context(context);
         let (mut operands, min_line) = unwrap_pipes(l, node_meta, left_context);
-        operands.push(Operand { kind: OperandKind::Op(op.to_string()), context: right_context, arg: r.clone() });
+        operands.push(Operand {
+            kind: OperandKind::Op(op.to_string()),
+            context: right_context,
+            arg: r.clone(),
+        });
         return (operands, min_line);
     }
     let min_line = match left {
-        Q::Node { meta: left_meta, .. } => line_of(left_meta),
+        Q::Node {
+            meta: left_meta, ..
+        } => line_of(left_meta),
         _ => line_of(meta),
     };
-    (vec![Operand { kind: OperandKind::Root, context, arg: left.clone() }], min_line)
+    (
+        vec![Operand {
+            kind: OperandKind::Root,
+            context,
+            arg: left.clone(),
+        }],
+        min_line,
+    )
 }
 
 fn pipeline_node(q: &Q) -> Option<(&str, &Meta, &Q, &Q)> {
     match q {
-        Q::Node { form, meta, args: Args::List(list) } => match (form.as_ref(), list.as_slice()) {
-            (Q::Atom(op), [l, r]) if PIPELINE_OPERATORS.contains(&op.as_str()) => Some((op.as_str(), meta, l, r)),
+        Q::Node {
+            form,
+            meta,
+            args: Args::List(list),
+        } => match (form.as_ref(), list.as_slice()) {
+            (Q::Atom(op), [l, r]) if PIPELINE_OPERATORS.contains(&op.as_str()) => {
+                Some((op.as_str(), meta, l, r))
+            }
             _ => None,
         },
         _ => None,
@@ -448,18 +625,28 @@ pub fn unwrap_right(right: &Q, op: &str, meta: &Meta, context: Ctx, acc: &mut Ve
     if let Some((node_meta, left, r)) = same_op_children(right, op) {
         let left_context = left_op_context(context);
         let right_context = right_op_context(context);
-        acc.push(Operand { kind: OperandKind::Left, context: left_context, arg: left.clone() });
+        acc.push(Operand {
+            kind: OperandKind::Left,
+            context: left_context,
+            arg: left.clone(),
+        });
         return unwrap_right(r, op, node_meta, right_context, acc);
     }
-    acc.push(Operand { kind: OperandKind::Right, context, arg: right.clone() });
+    acc.push(Operand {
+        kind: OperandKind::Right,
+        context,
+        arg: right.clone(),
+    });
     line_of(meta)
 }
 
 fn same_op_children<'a>(q: &'a Q, op: &str) -> Option<(&'a Meta, &'a Q, &'a Q)> {
     match q {
-        Q::Node { form, meta, args: Args::List(list) } if is_atom(form, op) && list.len() == 2 => {
-            Some((meta, &list[0], &list[1]))
-        }
+        Q::Node {
+            form,
+            meta,
+            args: Args::List(list),
+        } if is_atom(form, op) && list.len() == 2 => Some((meta, &list[0], &list[1])),
         _ => None,
     }
 }
@@ -501,14 +688,23 @@ pub fn operand_to_algebra_with_comments(
     // as the closest possible location for the comment is the when
     // operator.
     let (operands, acc, state) = if context == Ctx::NoParensOneArg {
-        let (first, rest) = operands.split_first().expect("operands start with the first operand");
+        let (first, rest) = operands
+            .split_first()
+            .expect("operands start with the first operand");
         let (doc_triplet, state) = fun(first, &[], state);
         (rest.to_vec(), vec![doc_triplet], state)
     } else {
         (operands, Vec::new(), state)
     };
 
-    let (docs, comments, state) = quoted_to_algebra_with_comments(operands.as_slice(), acc, min_line, max_line, state, &mut fun);
+    let (docs, comments, state) = quoted_to_algebra_with_comments(
+        operands.as_slice(),
+        acc,
+        min_line,
+        max_line,
+        state,
+        &mut fun,
+    );
 
     if comments || eol(meta, &state) {
         (force_unfit(fold_line(docs)), state)
@@ -519,37 +715,72 @@ pub fn operand_to_algebra_with_comments(
 
 /// `unary_op_to_algebra/4`.
 pub fn unary_op_to_algebra(op: &str, arg: &Q, context: Ctx, state: State) -> (Doc, State) {
-    let (doc, state) = quoted_to_algebra(arg, force_many_args_or_operand(context, Ctx::Operand), state);
+    let (doc, state) = quoted_to_algebra(
+        arg,
+        force_many_args_or_operand(context, Ctx::Operand),
+        state,
+    );
 
     // not and ! are nestable, all others are not.
     let doc = match arg {
-        Q::Node { form, args: Args::List(list), .. } if (op == "!" || op == "not") && is_atom(form, op) && list.len() == 1 => doc,
+        Q::Node {
+            form,
+            args: Args::List(list),
+            ..
+        } if (op == "!" || op == "not") && is_atom(form, op) && list.len() == 1 => doc,
         _ => wrap_in_parens_if_operator(doc, arg),
     };
 
     // not requires a space unless the doc was wrapped in parens.
-    let op_string = if op == "not" { "not ".to_string() } else { op.to_string() };
-    (concat(colored(string(&op_string), "operator", &state), doc), state)
+    let op_string = if op == "not" {
+        "not ".to_string()
+    } else {
+        op.to_string()
+    };
+    (
+        concat(colored(string(&op_string), "operator", &state), doc),
+        state,
+    )
 }
 
 /// `module_attribute_to_algebra/4`.
-pub fn module_attribute_to_algebra(meta: &Meta, arg: &Q, context: Ctx, state: State) -> (Doc, State) {
+pub fn module_attribute_to_algebra(
+    meta: &Meta,
+    arg: &Q,
+    context: Ctx,
+    state: State,
+) -> (Doc, State) {
     let _ = meta;
     match arg {
         // @Foo and @Foo.Bar
-        Q::Node { form, args: Args::List(list), .. } if is_atom(form, "__aliases__") && list.len() >= 2 => {
+        Q::Node {
+            form,
+            args: Args::List(list),
+            ..
+        } if is_atom(form, "__aliases__") && list.len() >= 2 => {
             let (doc, state) = quoted_to_algebra(arg, Ctx::ParensArg, state);
             (concat(concat(string("@("), doc), string(")")), state)
         }
         // @foo bar and @foo(bar)
-        Q::Node { form, meta: call_meta, args: Args::List(list) }
-            if matches!(form.as_ref(), Q::Atom(name) if name != "__block__" && name != "__aliases__")
-                && list.len() == 1 =>
+        Q::Node {
+            form,
+            meta: call_meta,
+            args: Args::List(list),
+        } if matches!(form.as_ref(), Q::Atom(name) if name != "__block__" && name != "__aliases__")
+            && list.len() == 1 =>
         {
-            let Q::Atom(name) = form.as_ref() else { unreachable!() };
+            let Q::Atom(name) = form.as_ref() else {
+                unreachable!()
+            };
             if classify_atom(name) == AtomClass::Identifier {
-                let ((call_doc, state), wrap) =
-                    call_args_to_algebra(list, call_meta, context, Parens::SkipUnlessManyArgs, false, state);
+                let ((call_doc, state), wrap) = call_args_to_algebra(
+                    list,
+                    call_meta,
+                    context,
+                    Parens::SkipUnlessManyArgs,
+                    false,
+                    state,
+                );
                 let doc = concat(string(&format!("@{name}")), call_doc);
                 (if wrap { wrap_in_parens(doc) } else { doc }, state)
             } else {
@@ -578,24 +809,44 @@ pub fn capture_to_algebra(arg: &Q, context: Ctx, state: State) -> (Doc, State) {
 
 /// `capture_target_to_algebra/3`.
 fn capture_target_to_algebra(arg: &Q, context: Ctx, state: State) -> (Doc, State) {
-    if let Q::Node { form, args: Args::List(parts), .. } = arg {
+    if let Q::Node {
+        form,
+        args: Args::List(parts),
+        ..
+    } = arg
+    {
         if is_atom(form, "/") {
             if let [target_fun, arity] = parts.as_slice() {
                 // &Mod.fun/arity
-                if let (Q::Node { form: call_form, args: Args::List(no_args), .. }, Some(arity)) =
-                    (target_fun, block_integer(arity))
+                if let (
+                    Q::Node {
+                        form: call_form,
+                        args: Args::List(no_args),
+                        ..
+                    },
+                    Some(arity),
+                ) = (target_fun, block_integer(arity))
                 {
                     if no_args.is_empty() {
                         if let Some((target, Q::Atom(fun))) = remote_parts(call_form) {
                             let (target_doc, state) = remote_target_to_algebra(target, state);
-                            let doc = concat(nest(target_doc, Nesting::Level(1), NestMode::Always), string(&format!(".{}/{arity}", inspect_remote_call(fun))));
+                            let doc = concat(
+                                nest(target_doc, Nesting::Level(1), NestMode::Always),
+                                string(&format!(".{}/{arity}", inspect_remote_call(fun))),
+                            );
                             return (doc, state);
                         }
                     }
                 }
                 // &name/arity
-                if let (Q::Node { form: name, args: Args::Context(_), .. }, Some(arity)) =
-                    (target_fun, block_integer(arity))
+                if let (
+                    Q::Node {
+                        form: name,
+                        args: Args::Context(_),
+                        ..
+                    },
+                    Some(arity),
+                ) = (target_fun, block_integer(arity))
                 {
                     if let Q::Atom(name) = name.as_ref() {
                         return (string(&format!("{name}/{arity}")), state);
@@ -611,7 +862,11 @@ fn capture_target_to_algebra(arg: &Q, context: Ctx, state: State) -> (Doc, State
 /// The integer of a literal `{:__block__, _, [integer]}`.
 fn block_integer(q: &Q) -> Option<&str> {
     match q {
-        Q::Node { form, args: Args::List(list), .. } if is_atom(form, "__block__") => match list.as_slice() {
+        Q::Node {
+            form,
+            args: Args::List(list),
+            ..
+        } if is_atom(form, "__block__") => match list.as_slice() {
             [Q::Integer(digits)] => Some(digits.as_str()),
             _ => None,
         },

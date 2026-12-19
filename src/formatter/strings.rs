@@ -18,8 +18,8 @@ const QUOTED_OPERATORS: &[&str] = &["::", "^^^", "~~~", "<|>"];
 const OPERATORS: &[&str] = &[
     "&", "...", "!", "^", "not", "+", "-", "~~~", "@", "<-", "\\\\", "when", "::", "|", "=", "||",
     "|||", "or", "&&", "&&&", "and", "==", "!=", "=~", "===", "!==", "<", "<=", ">=", ">", "|>",
-    "<<<", ">>>", "<~", "~>", "<<~", "~>>", "<~>", "<|>", "in", "^^^", "++", "--", "..", "<>", "+++",
-    "---", "*", "/", "**", ".",
+    "<<<", ">>>", "<~", "~>", "<<~", "~>>", "<~>", "<|>", "in", "^^^", "++", "--", "..", "<>",
+    "+++", "---", "*", "/", "**", ".",
 ];
 
 /// Elixir's `inner_classify/1` in `lib/elixir/lib/macro.ex`, which `Macro.classify_atom/1` and
@@ -80,7 +80,9 @@ fn is_identifier_rest(c: char) -> bool {
 fn is_identifier(name: &str) -> bool {
     let body = name.strip_suffix(['?', '!']).unwrap_or(name);
     let mut chars = body.chars();
-    matches!(chars.next(), Some(c) if is_identifier_start(c)) && chars.all(is_identifier_rest) && single_script(body)
+    matches!(chars.next(), Some(c) if is_identifier_start(c))
+        && chars.all(is_identifier_rest)
+        && single_script(body)
 }
 
 /// The scripts a letter may belong to, as a bit set, for the scripts the tokenizer checks.
@@ -106,7 +108,9 @@ fn single_script(name: &str) -> bool {
     name.split('_').all(|part| {
         part.chars()
             .filter_map(script_set)
-            .fold(None, |acc: Option<u8>, set| Some(acc.map_or(set, |acc| acc & set)))
+            .fold(None, |acc: Option<u8>, set| {
+                Some(acc.map_or(set, |acc| acc & set))
+            })
             .is_none_or(|common| common != 0)
     })
 }
@@ -121,7 +125,9 @@ fn is_alias_piece(piece: &str) -> bool {
 fn is_elixir_alias(name: &str) -> bool {
     match name.strip_prefix("Elixir") {
         Some("") => true,
-        Some(rest) => rest.strip_prefix('.').is_some_and(|pieces| pieces.split('.').all(is_alias_piece)),
+        Some(rest) => rest
+            .strip_prefix('.')
+            .is_some_and(|pieces| pieces.split('.').all(is_alias_piece)),
         None => false,
     }
 }
@@ -137,10 +143,11 @@ fn is_tokenizable_word(name: &str) -> bool {
 }
 
 /// `Macro.inspect_atom(:key, atom)`: the atom as a keyword key, such as `foo:` or `"foo bar":`.
-/// The name is the source text of a quoted atom, so its escapes are already written.
+/// The name is the source text of a quoted atom with only its delimiter unescaped, so the quotes in
+/// it are escaped again here.
 pub fn inspect_atom_key(name: &str) -> String {
     match classify_atom(name) {
-        AtomClass::Alias | AtomClass::Quoted => format!("\"{name}\":"),
+        AtomClass::Alias | AtomClass::Quoted => format!("\"{}\":", name.replace('"', "\\\"")),
         _ => format!("{name}:"),
     }
 }
@@ -169,8 +176,14 @@ pub fn list_interpolated(entries: &[Q]) -> bool {
 /// The quoted expression inside `Kernel.to_string(quoted)`.
 fn to_string_inner(entry: &Q) -> Option<&Q> {
     match entry {
-        Q::Node { form, args: Args::List(list), .. } => match (remote_parts(form), list.as_slice()) {
-            (Some((m, f)), [quoted]) if is_atom(m, "Kernel") && is_atom(f, "to_string") => Some(quoted),
+        Q::Node {
+            form,
+            args: Args::List(list),
+            ..
+        } => match (remote_parts(form), list.as_slice()) {
+            (Some((m, f)), [quoted]) if is_atom(m, "Kernel") && is_atom(f, "to_string") => {
+                Some(quoted)
+            }
             _ => None,
         },
         _ => None,
@@ -180,10 +193,16 @@ fn to_string_inner(entry: &Q) -> Option<&Q> {
 /// The quoted expression of `"::"(Kernel.to_string(quoted), binary)`.
 fn interpolation_inner(entry: &Q) -> Option<&Q> {
     match entry {
-        Q::Node { form, args: Args::List(list), .. } if is_atom(form, "::") => match list.as_slice() {
-            [to_string, Q::Node { form: bin, args: Args::Context(_), .. }] if is_atom(bin, "binary") => {
-                to_string_inner(to_string)
-            }
+        Q::Node {
+            form,
+            args: Args::List(list),
+            ..
+        } if is_atom(form, "::") => match list.as_slice() {
+            [to_string, Q::Node {
+                form: bin,
+                args: Args::Context(_),
+                ..
+            }] if is_atom(bin, "binary") => to_string_inner(to_string),
             _ => None,
         },
         _ => None,
@@ -209,14 +228,21 @@ pub fn prepend_heredoc_line(entries: &[Q]) -> Vec<Q> {
 }
 
 /// `list_interpolation_to_algebra/5`.
-pub fn list_interpolation_to_algebra(entries: &[Q], escape: &str, state: State, acc: Doc, last: Doc) -> (Doc, State) {
+pub fn list_interpolation_to_algebra(
+    entries: &[Q],
+    escape: &str,
+    state: State,
+    acc: Doc,
+    last: Doc,
+) -> (Doc, State) {
     let mut state = state;
     let mut acc = acc;
     for entry in entries {
         match entry {
             Q::Binary(text) => acc = concat(acc, escape_string(text, escape)),
             other => {
-                let quoted = to_string_inner(other).expect("list interpolations are Kernel.to_string calls");
+                let quoted =
+                    to_string_inner(other).expect("list interpolations are Kernel.to_string calls");
                 let (doc, next) = interpolation_to_algebra_block(quoted, state);
                 state = next;
                 acc = concat(acc, doc);
@@ -227,18 +253,31 @@ pub fn list_interpolation_to_algebra(entries: &[Q], escape: &str, state: State, 
 }
 
 /// `interpolation_to_algebra/5`.
-pub fn interpolation_to_algebra(entries: &[Q], escape: &str, state: State, acc: &str, last: &str) -> (Doc, State) {
+pub fn interpolation_to_algebra(
+    entries: &[Q],
+    escape: &str,
+    state: State,
+    acc: &str,
+    last: &str,
+) -> (Doc, State) {
     interpolation_to_algebra_docs(entries, escape, state, string(acc), string(last))
 }
 
-pub fn interpolation_to_algebra_docs(entries: &[Q], escape: &str, state: State, acc: Doc, last: Doc) -> (Doc, State) {
+pub fn interpolation_to_algebra_docs(
+    entries: &[Q],
+    escape: &str,
+    state: State,
+    acc: Doc,
+    last: Doc,
+) -> (Doc, State) {
     let mut state = state;
     let mut acc = acc;
     for entry in entries {
         match entry {
             Q::Binary(text) => acc = concat(acc, escape_string(text, escape)),
             other => {
-                let quoted = interpolation_inner(other).expect("interpolations are Kernel.to_string calls");
+                let quoted =
+                    interpolation_inner(other).expect("interpolations are Kernel.to_string calls");
                 let (doc, next) = interpolation_to_algebra_block(quoted, state);
                 state = next;
                 acc = concat(acc, doc);
@@ -252,8 +291,19 @@ pub fn interpolation_to_algebra_docs(entries: &[Q], escape: &str, state: State, 
 fn interpolation_to_algebra_block(quoted: &Q, state: State) -> (Doc, State) {
     let skip_eol = state.skip_eol;
     // The comments of an interpolation are never taken: the range is empty.
-    let (doc, state) = block_to_algebra(quoted, MAX_LINE, MIN_LINE, State { skip_eol: true, ..state });
-    (no_limit(surround(string("#{"), doc, string("}"))), State { skip_eol, ..state })
+    let (doc, state) = block_to_algebra(
+        quoted,
+        MAX_LINE,
+        MIN_LINE,
+        State {
+            skip_eol: true,
+            ..state
+        },
+    );
+    (
+        no_limit(surround(string("#{"), doc, string("}"))),
+        State { skip_eol, ..state },
+    )
 }
 
 /// `closing_sigil_delimiter/1`.
@@ -273,9 +323,21 @@ fn closing_sigil_delimiter(opening: &str) -> Option<&'static str> {
 
 /// `maybe_sigil_to_algebra/4`. Sigil callbacks (`:sigils` option) are not supported, so the
 /// entries are formatted as they are.
-pub fn maybe_sigil_to_algebra(fun: &str, meta: &Meta, args: &[Q], state: &State) -> Option<(Doc, State)> {
+pub fn maybe_sigil_to_algebra(
+    fun: &str,
+    meta: &Meta,
+    args: &[Q],
+    state: &State,
+) -> Option<(Doc, State)> {
     let name = fun.strip_prefix("sigil_")?;
-    let [Q::Node { form, args: Args::List(entries), .. }, modifiers] = args else { return None };
+    let [Q::Node {
+        form,
+        args: Args::List(entries),
+        ..
+    }, modifiers] = args
+    else {
+        return None;
+    };
     if !is_atom(form, "<<>>") {
         return None;
     }
@@ -291,13 +353,21 @@ pub fn maybe_sigil_to_algebra(fun: &str, meta: &Meta, args: &[Q], state: &State)
 
     if opening == "\"\"\"" || opening == "'''" {
         let closing = concat(string(opening), string(&modifiers));
-        let (doc, state) = interpolation_to_algebra_docs(&prepend_heredoc_line(entries), opening, state, doc, closing);
+        let (doc, state) = interpolation_to_algebra_docs(
+            &prepend_heredoc_line(entries),
+            opening,
+            state,
+            doc,
+            closing,
+        );
         return Some((force_unfit(doc), state));
     }
 
     let escape = closing_sigil_delimiter(opening)?;
     let closing = concat(string(escape), string(&modifiers));
-    Some(interpolation_to_algebra_docs(entries, escape, state, doc, closing))
+    Some(interpolation_to_algebra_docs(
+        entries, escape, state, doc, closing,
+    ))
 }
 
 /// `escape_heredoc/2`.
@@ -315,16 +385,21 @@ pub fn escape_string(text: &str, escape: &str) -> Doc {
         let lines: Vec<String> = text.split('\n').map(str::to_string).collect();
         return heredoc_to_algebra(&lines);
     }
-    let lines: Vec<Doc> = text.split('\n').map(|line| string(line)).collect();
+    let lines: Vec<Doc> = text.split('\n').map(string).collect();
     fold_nested_lines(lines)
 }
 
 /// Lines joined with `nest(line(), :reset)`, as `escape_string/2` does for one-quote strings.
 fn fold_nested_lines(lines: Vec<Doc>) -> Doc {
     let mut lines = lines.into_iter().rev();
-    let Some(mut acc) = lines.next() else { return empty() };
+    let Some(mut acc) = lines.next() else {
+        return empty();
+    };
     for line_doc in lines {
-        acc = concat(line_doc, concat(nest(line(), Nesting::Reset, NestMode::Always), acc));
+        acc = concat(
+            line_doc,
+            concat(nest(line(), Nesting::Reset, NestMode::Always), acc),
+        );
     }
     acc
 }
@@ -336,7 +411,10 @@ fn heredoc_to_algebra(lines: &[String]) -> Doc {
         [first, rest @ ..] if first.is_empty() => {
             concat(heredoc_line(rest), heredoc_to_algebra(rest))
         }
-        [first, rest @ ..] => concat(concat(string(first), heredoc_line(rest)), heredoc_to_algebra(rest)),
+        [first, rest @ ..] => concat(
+            concat(string(first), heredoc_line(rest)),
+            heredoc_to_algebra(rest),
+        ),
         [] => empty(),
     }
 }
@@ -352,9 +430,17 @@ fn heredoc_line(rest: &[String]) -> Doc {
 
 /// `get_charlist_quotes/2`: the opener and the closing quotes of a charlist.
 /// `heredoc` is true for `:heredoc`, otherwise `chunks` are the parts of a regular charlist.
-pub fn get_charlist_quotes(heredoc: bool, chunks: &[String], state: &State) -> (&'static str, &'static str) {
+pub fn get_charlist_quotes(
+    heredoc: bool,
+    chunks: &[String],
+    state: &State,
+) -> (&'static str, &'static str) {
     if heredoc {
-        return if state.migrate_charlists_as_sigils { ("~c\"\"\"", "\"\"\"") } else { ("'''", "'''") };
+        return if state.migrate_charlists_as_sigils {
+            ("~c\"\"\"", "\"\"\"")
+        } else {
+            ("'''", "'''")
+        };
     }
     if !state.migrate_charlists_as_sigils {
         return ("'", "'");
@@ -370,21 +456,33 @@ pub fn get_charlist_quotes(heredoc: bool, chunks: &[String], state: &State) -> (
 pub fn charlist_literal_to_algebra(meta: &Meta, text: &str, state: State) -> (Doc, State) {
     if meta.str("delimiter") == Some("'''") {
         let (opener, quotes) = get_charlist_quotes(true, &[], &state);
-        let doc = concat(concat(string(opener), escape_heredoc(text, quotes)), string(quotes));
+        let doc = concat(
+            concat(string(opener), escape_heredoc(text, quotes)),
+            string(quotes),
+        );
         return (force_unfit(doc), state);
     }
     let (opener, quotes) = get_charlist_quotes(false, &[text.to_string()], &state);
-    let doc = concat(concat(string(opener), escape_string(text, quotes)), string(quotes));
+    let doc = concat(
+        concat(string(opener), escape_string(text, quotes)),
+        string(quotes),
+    );
     (doc, state)
 }
 
 /// The literal clause of a string `"..."` or `"""..."""`, holding its raw text.
 pub fn string_literal_to_algebra(meta: &Meta, text: &str, state: State) -> (Doc, State) {
     if meta.str("delimiter") == Some("\"\"\"") {
-        let doc = concat(concat(string("\"\"\""), escape_heredoc(text, "\"\"\"")), string("\"\"\""));
+        let doc = concat(
+            concat(string("\"\"\""), escape_heredoc(text, "\"\"\"")),
+            string("\"\"\""),
+        );
         return (force_unfit(colored(doc, "string", &state)), state);
     }
-    let doc = concat(concat(string("\""), escape_string(text, "\"")), string("\""));
+    let doc = concat(
+        concat(string("\""), escape_string(text, "\"")),
+        string("\""),
+    );
     (colored(doc, "string", &state), state)
 }
 
@@ -404,7 +502,10 @@ pub fn atom_to_algebra(atom: &str, meta: &Meta, state: &State) -> Doc {
             colored(string(text), "atom", state)
         }
         _ => {
-            let text = if matches!(classify_atom(atom), AtomClass::Unquoted | AtomClass::Identifier) {
+            let text = if matches!(
+                classify_atom(atom),
+                AtomClass::Unquoted | AtomClass::Identifier
+            ) {
                 format!(":{atom}")
             } else {
                 format!(":\"{}\"", atom.replace('"', "\\\""))
@@ -418,23 +519,33 @@ pub fn atom_to_algebra(atom: &str, meta: &Meta, state: &State) -> Doc {
 pub fn integer_to_algebra(text: &str, state: &State) -> Doc {
     let formatted = if let Some(rest) = text.strip_prefix("0x") {
         format!("0x{}", rest.to_uppercase())
-    } else if text.starts_with("0b") || text.starts_with("0o") {
-        text.to_string()
-    } else if text.starts_with('?') {
+    } else if text.starts_with("0b") || text.starts_with("0o") || text.starts_with('?') {
         text.to_string()
     } else {
         insert_underscores(text)
     };
     // Elixir colors the number's binary, which is measured in bytes, not graphemes.
-    colored(string_with_length(&formatted, formatted.len()), "number", state)
+    colored(
+        string_with_length(&formatted, formatted.len()),
+        "number",
+        state,
+    )
 }
 
 /// `float_to_algebra/2`. `text` is the source token of the float.
 pub fn float_to_algebra(text: &str, state: &State) -> Doc {
     let (int_part, decimal_part) = text.split_once('.').unwrap_or((text, ""));
-    let formatted = format!("{}.{}", insert_underscores(int_part), decimal_part.to_lowercase());
+    let formatted = format!(
+        "{}.{}",
+        insert_underscores(int_part),
+        decimal_part.to_lowercase()
+    );
     // Elixir colors the number's binary, which is measured in bytes, not graphemes.
-    colored(string_with_length(&formatted, formatted.len()), "number", state)
+    colored(
+        string_with_length(&formatted, formatted.len()),
+        "number",
+        state,
+    )
 }
 
 /// `insert_underscores/1`.
