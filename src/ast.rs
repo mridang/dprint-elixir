@@ -495,7 +495,9 @@ impl<'a> Conv<'a> {
             Ok(i) => i,
             Err(i) => i - 1,
         };
-        let column = self.src[self.line_starts[line]..byte].chars().count() as u32 + 1;
+        // Elixir counts columns in grapheme clusters, so `"✂️"` is one column wide.
+        let prefix = &self.src[self.line_starts[line]..byte];
+        let column = unicode_segmentation::UnicodeSegmentation::graphemes(prefix, true).count() as u32 + 1;
         Pos { line: line as u32 + 1, column }
     }
 
