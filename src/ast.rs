@@ -680,7 +680,7 @@ impl<'a> Conv<'a> {
                 }
                 "interpolation" => {
                     heredoc.at_line_start = false;
-                    let exprs = self.exprs(&content(c))?;
+                    let exprs = self.exprs(&self.interpolated(c))?;
                     parts.push(StrPart::Interpolation {
                         begin: self.pos(c.start_byte()),
                         end: self.pos(c.end_byte() - 1),
@@ -691,6 +691,32 @@ impl<'a> Conv<'a> {
             }
         }
         Ok(parts)
+    }
+
+    /// The expressions of an interpolation. A line break ends an expression there, so a call without
+    /// parentheses whose argument starts on a later line than its name is two expressions, as in
+    /// `"#{hello\nworld}"`, which the grammar reads as `hello(world)`.
+    fn interpolated(&self, n: Node<'a>) -> Vec<Node<'a>> {
+        let mut out = Vec::new();
+        for node in content(n) {
+            let args = content(node).into_iter().find(|c| c.kind() == "arguments");
+            let split = match (node.kind(), node.child_by_field_name("target"), args) {
+                ("call", Some(target), Some(args)) if target.kind() == "identifier" && !self.text(args).starts_with('(') => {
+                    let first_arg = args.named_child(0);
+                    first_arg.filter(|a| self.pos(a.start_byte()).line > self.pos(target.end_byte()).line).map(|_| (target, args))
+                }
+                _ => None,
+            };
+            match split {
+                Some((target, args)) => {
+                    out.push(target);
+                    let mut cursor = args.walk();
+                    out.extend(args.named_children(&mut cursor));
+                }
+                None => out.push(node),
+            }
+        }
+        out
     }
 
     /// Metadata and parts of a quoted literal, sigil or quoted atom.

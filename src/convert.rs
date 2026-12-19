@@ -162,7 +162,9 @@ pub fn to_quoted(ast: &Ast) -> Res<Q> {
 /// Parses `src` with the tree-sitter front end and returns the quoted form with its comments, the
 /// shape `Code.format_string!/2` hands to the formatter.
 pub fn parse_quoted(src: &str) -> Res<(Q, Vec<Comment>)> {
-    let (ast, comments) = crate::ast::parse(src)?;
+    // Elixir reads a CRLF line break as the LF it is, in heredocs and everywhere else.
+    let normalized = src.replace("\r\n", "\n");
+    let (ast, comments) = crate::ast::parse(&normalized)?;
     Ok((to_quoted(&ast)?, to_comments(&comments)))
 }
 
