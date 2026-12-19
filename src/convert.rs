@@ -238,7 +238,7 @@ fn build(ast: &Ast) -> Res<Q> {
     Ok(match ast {
         // The nullary range, as in `(..)`, is a call with no arguments; other operators used as
         // names (`&+/2`) stay variables.
-        Ast::Var { meta: m, name } if name == ".." => {
+        Ast::Var { meta: m, name } if name == ".." || name == "..." => {
             Q::node(name, meta(vec![at(m.pos)]), Vec::new())
         }
         Ast::Var { meta: m, name } => Q::var(name, meta(vec![at(m.pos)]), "nil"),
@@ -479,7 +479,7 @@ fn unparenthesised(ast: &Ast) -> &Ast {
 /// chain takes the whole chain, as in `&(Foo).Bar` and `&Foo.Bar`, but `@` binds to its
 /// operand alone, so `@Foo.Bar` is `(@Foo).Bar`.
 fn alias_chain(m: &AstMeta, callee: &Callee, args: &[Ast], do_block: Option<&DoBlock>) -> Res<Option<Q>> {
-    let Callee::Remote { target, name, .. } = callee else { return Ok(None) };
+    let Callee::Remote { target, dot, name } = callee else { return Ok(None) };
     let Ast::Alias { segments, .. } = name.as_ref() else { return Ok(None) };
     if !args.is_empty() || do_block.is_some() || m.closing.is_some() {
         return Ok(None);
@@ -500,7 +500,9 @@ fn alias_chain(m: &AstMeta, callee: &Callee, args: &[Ast], do_block: Option<&DoB
     let atoms = segments.iter().map(|s| Q::Atom(s.clone()));
     let mut args = vec![expr(target)?];
     args.extend(atoms);
-    Ok(Some(Q::node("__aliases__", meta(vec![at(m.pos)]), args)))
+    // Elixir places the alias at the dot and records the last segment's position as `last`.
+    let last = vec![kv("last", at_kw(name.meta().pos))];
+    Ok(Some(Q::node("__aliases__", meta(vec![last, at(*dot)]), args)))
 }
 
 fn call(m: &AstMeta, callee: &Callee, args: &[Ast], do_block: Option<&DoBlock>) -> Res<Q> {
@@ -525,6 +527,13 @@ fn call(m: &AstMeta, callee: &Callee, args: &[Ast], do_block: Option<&DoBlock>) 
         Callee::Expr(inner) => (expr(inner)?, m.pos),
     };
     let bare_remote = matches!(callee, Callee::Remote { .. }) && args.is_empty() && do_block.is_none();
+    let quoted_name: Kv = match callee {
+        Callee::Remote { name, .. } => match name.as_ref() {
+            Ast::Str { meta: name_meta, .. } => delimiter(name_meta),
+            _ => Vec::new(),
+        },
+        _ => Vec::new(),
+    };
     let call_meta = match (bare_remote && m.closing.is_none(), do_block) {
         (true, _) => meta(vec![vec![kv("no_parens", MetaValue::Bool(true))], at(id_pos)]),
         (false, Some(d)) => {
@@ -533,10 +542,11 @@ fn call(m: &AstMeta, callee: &Callee, args: &[Ast], do_block: Option<&DoBlock>) 
                 vec![kv("do", at_kw(d.meta.pos)), kv("end", at_kw(end))],
                 newlines(m.newlines),
                 closing(m.closing),
+                quoted_name.clone(),
                 at(id_pos),
             ])
         }
-        (false, None) => meta(vec![newlines(m.newlines), closing(m.closing), at(id_pos)]),
+        (false, None) => meta(vec![newlines(m.newlines), closing(m.closing), quoted_name.clone(), at(id_pos)]),
     };
     Ok(match form {
         Q::Atom(name) => Q::node(&name, call_meta, qargs),
