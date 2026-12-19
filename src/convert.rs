@@ -15,7 +15,9 @@
 //! comments into `leading_comments`, `trailing_comments` and `closing` metadata, as
 //! `format_string!/2` does before handing the quoted form to the formatter.
 
-use crate::ast::{Ast, Body, Callee, Clause, Comment, DoBlock, Format, Meta as AstMeta, Pos, StrPart};
+use crate::ast::{
+    Ast, Body, Callee, Clause, Comment, DoBlock, Format, Meta as AstMeta, Pos, StrPart,
+};
 use crate::quoted::{Args, Meta, MetaValue, Q};
 
 type Kv = Vec<(String, MetaValue)>;
@@ -26,7 +28,10 @@ fn kv(key: &str, value: MetaValue) -> (String, MetaValue) {
 }
 
 fn at(p: Pos) -> Kv {
-    vec![kv("line", MetaValue::Int(p.line as i64)), kv("column", MetaValue::Int(p.column as i64))]
+    vec![
+        kv("line", MetaValue::Int(p.line as i64)),
+        kv("column", MetaValue::Int(p.column as i64)),
+    ]
 }
 
 fn at_kw(p: Pos) -> MetaValue {
@@ -64,7 +69,8 @@ fn unescape_parts(parts: &[StrPart], delimiter: Option<&str>) -> Vec<StrPart> {
 
 fn unescape_delimiter(text: &str, delimiter: Option<&str>) -> String {
     // A one-character delimiter is escaped as `\"`, a heredoc delimiter as `\"""`.
-    let Some(delimiter) = delimiter.filter(|d| d.len() == 1 || *d == "\"\"\"" || *d == "'''") else {
+    let Some(delimiter) = delimiter.filter(|d| d.len() == 1 || *d == "\"\"\"" || *d == "'''")
+    else {
         return text.to_string();
     };
     let mut out = String::with_capacity(text.len());
@@ -93,15 +99,24 @@ fn unescape_delimiter(text: &str, delimiter: Option<&str>) -> String {
 }
 
 fn delimiter(m: &AstMeta) -> Kv {
-    m.delimiter.iter().map(|d| kv("delimiter", MetaValue::Str(d.clone()))).collect()
+    m.delimiter
+        .iter()
+        .map(|d| kv("delimiter", MetaValue::Str(d.clone())))
+        .collect()
 }
 
 fn indentation(m: &AstMeta) -> Kv {
-    m.indentation.map(|i| kv("indentation", MetaValue::Int(i as i64))).into_iter().collect()
+    m.indentation
+        .map(|i| kv("indentation", MetaValue::Int(i as i64)))
+        .into_iter()
+        .collect()
 }
 
 fn token(m: &AstMeta) -> Kv {
-    m.token.iter().map(|t| kv("token", MetaValue::Str(t.clone()))).collect()
+    m.token
+        .iter()
+        .map(|t| kv("token", MetaValue::Str(t.clone())))
+        .collect()
 }
 
 fn keyword_format(m: &AstMeta) -> Kv {
@@ -187,7 +202,10 @@ fn expr(ast: &Ast) -> Res<Q> {
     if let Some(eoe) = &ast.meta().end_of_expression {
         let mut value = vec![kv("newlines", MetaValue::Int(eoe.newlines as i64))];
         value.extend(at(eoe.pos));
-        prepend(&mut q, kv("end_of_expression", MetaValue::Kw(meta(vec![value]))))?;
+        prepend(
+            &mut q,
+            kv("end_of_expression", MetaValue::Kw(meta(vec![value]))),
+        )?;
     }
     Ok(q)
 }
@@ -209,7 +227,9 @@ fn string_parts(parts: &[StrPart], charlist: bool) -> Res<Vec<Q>> {
         .iter()
         .map(|p| match p {
             StrPart::Text(t) => Ok(Q::Binary(t.clone())),
-            StrPart::Interpolation { begin, end, exprs } => interpolation(*begin, *end, exprs, charlist),
+            StrPart::Interpolation { begin, end, exprs } => {
+                interpolation(*begin, *end, exprs, charlist)
+            }
         })
         .collect()
 }
@@ -221,14 +241,26 @@ fn interpolation(begin: Pos, end: Pos, exprs: &[Ast], charlist: bool) -> Res<Q> 
         many => Q::node("__block__", meta(vec![at(begin)]), exprs_q(many)?),
     };
     let call = Q::node_form(
-        Q::node(".", meta(vec![at(begin)]), vec![Q::Atom("Elixir.Kernel".into()), Q::Atom("to_string".into())]),
-        meta(vec![vec![kv("from_interpolation", MetaValue::Bool(true))], closing(Some(end)), at(begin)]),
+        Q::node(
+            ".",
+            meta(vec![at(begin)]),
+            vec![Q::Atom("Elixir.Kernel".into()), Q::Atom("to_string".into())],
+        ),
+        meta(vec![
+            vec![kv("from_interpolation", MetaValue::Bool(true))],
+            closing(Some(end)),
+            at(begin),
+        ]),
         vec![body],
     );
     if charlist {
         Ok(call)
     } else {
-        Ok(Q::node("::", meta(vec![at(begin)]), vec![call, Q::var("binary", meta(vec![at(begin)]), "nil")]))
+        Ok(Q::node(
+            "::",
+            meta(vec![at(begin)]),
+            vec![call, Q::var("binary", meta(vec![at(begin)]), "nil")],
+        ))
     }
 }
 
@@ -253,20 +285,28 @@ fn build(ast: &Ast) -> Res<Q> {
             )
         }
 
-        Ast::Integer { meta: m } => {
-            Q::literal(meta(vec![token(m), at(m.pos)]), Q::Integer(m.token.clone().unwrap_or_default()))
-        }
-        Ast::Float { meta: m } => {
-            Q::literal(meta(vec![token(m), at(m.pos)]), Q::Float(m.token.clone().unwrap_or_default()))
-        }
+        Ast::Integer { meta: m } => Q::literal(
+            meta(vec![token(m), at(m.pos)]),
+            Q::Integer(m.token.clone().unwrap_or_default()),
+        ),
+        Ast::Float { meta: m } => Q::literal(
+            meta(vec![token(m), at(m.pos)]),
+            Q::Float(m.token.clone().unwrap_or_default()),
+        ),
         Ast::Char { meta: m } => {
             let value = char_value(m.token.as_deref().unwrap_or(""));
-            Q::literal(meta(vec![token(m), at(m.pos)]), Q::Integer(value.to_string()))
+            Q::literal(
+                meta(vec![token(m), at(m.pos)]),
+                Q::Integer(value.to_string()),
+            )
         }
 
         Ast::Atom { meta: m } => {
             let tok = m.token.as_deref().unwrap_or("");
-            let name = tok.strip_prefix(':').or_else(|| tok.strip_suffix(':')).unwrap_or(tok);
+            let name = tok
+                .strip_prefix(':')
+                .or_else(|| tok.strip_suffix(':'))
+                .unwrap_or(tok);
             let mut parts = Vec::new();
             if m.format.is_some() {
                 parts.push(keyword_format(m));
@@ -277,40 +317,78 @@ fn build(ast: &Ast) -> Res<Q> {
             Q::literal(meta(parts), Q::Atom(name.to_string()))
         }
 
-        Ast::Bool { meta: m, value } => Q::literal(meta(vec![at(m.pos)]), Q::Atom(value.to_string())),
+        Ast::Bool { meta: m, value } => {
+            Q::literal(meta(vec![at(m.pos)]), Q::Atom(value.to_string()))
+        }
         Ast::Nil { meta: m } => Q::literal(meta(vec![at(m.pos)]), Q::Atom("nil".into())),
 
         Ast::Str { meta: m, parts } => {
             let outer = meta(vec![delimiter(m), indentation(m), at(m.pos)]);
             match text_only(parts) {
-                Some(text) => Q::literal(outer, Q::Binary(unescape_delimiter(&text, m.delimiter.as_deref()))),
-                None => Q::node("<<>>", outer, string_parts(&unescape_parts(parts, m.delimiter.as_deref()), false)?),
+                Some(text) => Q::literal(
+                    outer,
+                    Q::Binary(unescape_delimiter(&text, m.delimiter.as_deref())),
+                ),
+                None => Q::node(
+                    "<<>>",
+                    outer,
+                    string_parts(&unescape_parts(parts, m.delimiter.as_deref()), false)?,
+                ),
             }
         }
         Ast::Charlist { meta: m, parts } => {
             let outer = meta(vec![delimiter(m), indentation(m), at(m.pos)]);
             match text_only(parts) {
-                Some(text) => Q::literal(outer, Q::Charlist(unescape_delimiter(&text, m.delimiter.as_deref()))),
-                None => Q::node_form(
-                    Q::node(".", meta(vec![at(m.pos)]), vec![Q::Atom("Elixir.List".into()), Q::Atom("to_charlist".into())]),
+                Some(text) => Q::literal(
                     outer,
-                    vec![Q::List(string_parts(&unescape_parts(parts, m.delimiter.as_deref()), true)?)],
+                    Q::Charlist(unescape_delimiter(&text, m.delimiter.as_deref())),
+                ),
+                None => Q::node_form(
+                    Q::node(
+                        ".",
+                        meta(vec![at(m.pos)]),
+                        vec![Q::Atom("Elixir.List".into()), Q::Atom("to_charlist".into())],
+                    ),
+                    outer,
+                    vec![Q::List(string_parts(
+                        &unescape_parts(parts, m.delimiter.as_deref()),
+                        true,
+                    )?)],
                 ),
             }
         }
         Ast::QuotedAtom { meta: m, parts } => {
             let outer = meta(vec![delimiter(m), keyword_format(m), at(m.pos)]);
             match text_only(parts) {
-                Some(name) => Q::literal(outer, Q::Atom(unescape_delimiter(&name, m.delimiter.as_deref()))),
-                None => Q::node_form(
-                    Q::node(".", meta(vec![at(m.pos)]), vec![Q::Atom("erlang".into()), Q::Atom("binary_to_atom".into())]),
+                Some(name) => Q::literal(
                     outer,
-                    vec![Q::node("<<>>", meta(vec![at(m.pos)]), string_parts(&unescape_parts(parts, m.delimiter.as_deref()), false)?), Q::Atom("utf8".into())],
+                    Q::Atom(unescape_delimiter(&name, m.delimiter.as_deref())),
+                ),
+                None => Q::node_form(
+                    Q::node(
+                        ".",
+                        meta(vec![at(m.pos)]),
+                        vec![Q::Atom("erlang".into()), Q::Atom("binary_to_atom".into())],
+                    ),
+                    outer,
+                    vec![
+                        Q::node(
+                            "<<>>",
+                            meta(vec![at(m.pos)]),
+                            string_parts(&unescape_parts(parts, m.delimiter.as_deref()), false)?,
+                        ),
+                        Q::Atom("utf8".into()),
+                    ],
                 ),
             }
         }
 
-        Ast::Sigil { meta: m, name, parts, modifiers } => {
+        Ast::Sigil {
+            meta: m,
+            name,
+            parts,
+            modifiers,
+        } => {
             let outer = meta(vec![delimiter(m), at(m.pos)]);
             let inner = meta(vec![indentation(m), at(m.pos)]);
             // The escaped closing delimiter is the plain character, as in strings and heredocs.
@@ -322,16 +400,31 @@ fn build(ast: &Ast) -> Res<Q> {
                 other => other,
             };
             let parts = unescape_parts(parts, closing);
-            let body = if parts.is_empty() { Vec::new() } else { string_parts(&parts, false)? };
+            let body = if parts.is_empty() {
+                Vec::new()
+            } else {
+                string_parts(&parts, false)?
+            };
             // The modifiers are a charlist, or the empty list when there are none.
-            let mods = if modifiers.is_empty() { Q::List(Vec::new()) } else { Q::Charlist(modifiers.clone()) };
-            Q::node(&format!("sigil_{name}"), outer, vec![Q::node("<<>>", inner, body), mods])
+            let mods = if modifiers.is_empty() {
+                Q::List(Vec::new())
+            } else {
+                Q::Charlist(modifiers.clone())
+            };
+            Q::node(
+                &format!("sigil_{name}"),
+                outer,
+                vec![Q::node("<<>>", inner, body), mods],
+            )
         }
 
         Ast::List { meta: m, items } => {
             let items = exprs_q(items)?;
             match m.closing {
-                Some(c) => Q::literal(meta(vec![newlines(m.newlines), closing(Some(c)), at(m.pos)]), Q::List(items)),
+                Some(c) => Q::literal(
+                    meta(vec![newlines(m.newlines), closing(Some(c)), at(m.pos)]),
+                    Q::List(items),
+                ),
                 None => Q::List(items),
             }
         }
@@ -355,14 +448,22 @@ fn build(ast: &Ast) -> Res<Q> {
             exprs_q(items)?,
         ),
 
-        Ast::Map { meta: m, name, items } => {
+        Ast::Map {
+            meta: m,
+            name,
+            items,
+        } => {
             // `%{` carries the position of the `%`; a struct's `{` carries its own position.
             let open = match name {
                 Some(_) => m.open.unwrap_or(m.pos),
                 None => m.pos,
             };
             let entries = exprs_q(items)?;
-            let map = Q::node("%{}", meta(vec![newlines(m.newlines), closing(m.closing), at(open)]), entries);
+            let map = Q::node(
+                "%{}",
+                meta(vec![newlines(m.newlines), closing(m.closing), at(open)]),
+                entries,
+            );
             match name {
                 None => map,
                 Some(name) => Q::node("%", meta(vec![at(m.pos)]), vec![expr(name)?, map]),
@@ -372,34 +473,81 @@ fn build(ast: &Ast) -> Res<Q> {
 
         Ast::Block { meta: m, body } => block(m, body)?,
 
-        Ast::Call { meta: m, callee, args, do_block } => call(m, callee, args, do_block.as_ref())?,
+        Ast::Call {
+            meta: m,
+            callee,
+            args,
+            do_block,
+        } => call(m, callee, args, do_block.as_ref())?,
 
         // `left not in right` is the parser's `not(in(left, right))`.
-        Ast::Binary { meta: m, op, left, right } if op == "not in" => Q::node(
+        Ast::Binary {
+            meta: m,
+            op,
+            left,
+            right,
+        } if op == "not in" => Q::node(
             "not",
             meta(vec![newlines(m.newlines), at(m.pos)]),
-            vec![Q::node("in", meta(vec![at(m.last.unwrap_or(m.pos))]), vec![expr(left)?, expr(right)?])],
+            vec![Q::node(
+                "in",
+                meta(vec![at(m.last.unwrap_or(m.pos))]),
+                vec![expr(left)?, expr(right)?],
+            )],
         ),
         // `!left in right` and `not left in right` are the parser's `!(in(left, right))`, the
         // deprecated rearrangement in `build_op/3`.
-        Ast::Binary { meta: m, op, left, right } if op == "in" && matches!(left.as_ref(), Ast::Unary { op: u, .. } if u == "!" || u == "not") => {
-            let Ast::Unary { meta: um, op: uop, operand } = left.as_ref() else { unreachable!("guarded above") };
+        Ast::Binary {
+            meta: m,
+            op,
+            left,
+            right,
+        } if op == "in"
+            && matches!(left.as_ref(), Ast::Unary { op: u, .. } if u == "!" || u == "not") =>
+        {
+            let Ast::Unary {
+                meta: um,
+                op: uop,
+                operand,
+            } = left.as_ref()
+            else {
+                unreachable!("guarded above")
+            };
             Q::node(
                 uop,
                 meta(vec![at(um.pos)]),
-                vec![Q::node("in", meta(vec![newlines(m.newlines), at(m.pos)]), vec![expr(operand)?, expr(right)?])],
+                vec![Q::node(
+                    "in",
+                    meta(vec![newlines(m.newlines), at(m.pos)]),
+                    vec![expr(operand)?, expr(right)?],
+                )],
             )
         }
         // `first..last//step` is one three-argument `..//` call, whose metadata is the `..`.
-        Ast::Binary { op, left, right, .. } if op == "//" && matches!(left.as_ref(), Ast::Binary { op: r, .. } if r == "..") => {
-            let Ast::Binary { meta: range, left: first, right: last, .. } = left.as_ref() else { unreachable!("guarded above") };
+        Ast::Binary {
+            op, left, right, ..
+        } if op == "//" && matches!(left.as_ref(), Ast::Binary { op: r, .. } if r == "..") => {
+            let Ast::Binary {
+                meta: range,
+                left: first,
+                right: last,
+                ..
+            } = left.as_ref()
+            else {
+                unreachable!("guarded above")
+            };
             Q::node(
                 "..//",
                 meta(vec![newlines(range.newlines), at(range.pos)]),
                 vec![expr(first)?, expr(last)?, expr(right)?],
             )
         }
-        Ast::Binary { meta: m, op, left, right } => Q::node(
+        Ast::Binary {
+            meta: m,
+            op,
+            left,
+            right,
+        } => Q::node(
             op,
             meta(vec![newlines(m.newlines), at(m.pos)]),
             vec![expr(left)?, expr(right)?],
@@ -407,24 +555,66 @@ fn build(ast: &Ast) -> Res<Q> {
 
         // `&1` is a capture of an argument position: the parser keeps the bare integer, not a literal.
         // `@Foo.Bar` is `(@Foo).Bar`: the attribute binds tighter than the dot.
-        Ast::Unary { meta: m, op, operand } if op == "@" && matches!(operand.as_ref(), Ast::Alias { segments, .. } if segments.len() > 1) => {
-            let Ast::Alias { segments, meta: alias_meta } = operand.as_ref() else { unreachable!("guarded above") };
-            let head = Q::node("@", meta(vec![at(m.pos)]), vec![Q::node("__aliases__", meta(vec![vec![kv("last", at_kw(alias_meta.last.unwrap_or(alias_meta.pos)))], at(alias_meta.pos)]), vec![Q::Atom(segments[0].clone())])]);
+        Ast::Unary {
+            meta: m,
+            op,
+            operand,
+        } if op == "@"
+            && matches!(operand.as_ref(), Ast::Alias { segments, .. } if segments.len() > 1) =>
+        {
+            let Ast::Alias {
+                segments,
+                meta: alias_meta,
+            } = operand.as_ref()
+            else {
+                unreachable!("guarded above")
+            };
+            let head = Q::node(
+                "@",
+                meta(vec![at(m.pos)]),
+                vec![Q::node(
+                    "__aliases__",
+                    meta(vec![
+                        vec![kv("last", at_kw(alias_meta.last.unwrap_or(alias_meta.pos)))],
+                        at(alias_meta.pos),
+                    ]),
+                    vec![Q::Atom(segments[0].clone())],
+                )],
+            );
             let mut args = vec![head];
             args.extend(segments[1..].iter().map(|s| Q::Atom(s.clone())));
             Q::node("__aliases__", meta(vec![at(m.pos)]), args)
         }
-        Ast::Unary { meta: m, op, operand } => match (op.as_str(), operand.as_ref()) {
-            ("&", Ast::Integer { meta: int }) => {
-                Q::node(op, meta(vec![at(m.pos)]), vec![Q::Integer(int.token.clone().unwrap_or_default())])
-            }
+        Ast::Unary {
+            meta: m,
+            op,
+            operand,
+        } => match (op.as_str(), operand.as_ref()) {
+            ("&", Ast::Integer { meta: int }) => Q::node(
+                op,
+                meta(vec![at(m.pos)]),
+                vec![Q::Integer(int.token.clone().unwrap_or_default())],
+            ),
             _ => Q::node(op, meta(vec![at(m.pos)]), vec![expr(operand)?]),
         },
 
-        Ast::Access { meta: m, target, key } => {
+        Ast::Access {
+            meta: m,
+            target,
+            key,
+        } => {
             let open = m.open.unwrap_or(m.pos);
-            let entry = meta(vec![vec![kv("from_brackets", MetaValue::Bool(true))], newlines(m.newlines), closing(m.closing), at(open)]);
-            let dot = Q::node(".", entry.clone(), vec![Q::Atom("Elixir.Access".into()), Q::Atom("get".into())]);
+            let entry = meta(vec![
+                vec![kv("from_brackets", MetaValue::Bool(true))],
+                newlines(m.newlines),
+                closing(m.closing),
+                at(open),
+            ]);
+            let dot = Q::node(
+                ".",
+                entry.clone(),
+                vec![Q::Atom("Elixir.Access".into()), Q::Atom("get".into())],
+            );
             Q::node_form(dot, entry, vec![expr(target)?, expr(key)?])
         }
 
@@ -446,17 +636,27 @@ fn block(m: &AstMeta, body: &Body) -> Res<Q> {
     match (m.closing, body) {
         (None, Body::Exprs(exprs)) => Ok(Q::node("__block__", Meta(Vec::new()), exprs_q(exprs)?)),
         (Some(c), Body::Exprs(exprs)) => match exprs.as_slice() {
-            [] => Ok(Q::node("__block__", meta(vec![parens_entry(c, m.pos), at(m.pos)]), Vec::new())),
+            [] => Ok(Q::node(
+                "__block__",
+                meta(vec![parens_entry(c, m.pos), at(m.pos)]),
+                Vec::new(),
+            )),
             // `(unquote_splicing(x))` stays a block, as the parser builds it.
-            [one] if is_unquote_splicing(one) => {
-                Ok(Q::node("__block__", meta(vec![closing(Some(c)), at(m.pos)]), vec![expr(one)?]))
-            }
+            [one] if is_unquote_splicing(one) => Ok(Q::node(
+                "__block__",
+                meta(vec![closing(Some(c)), at(m.pos)]),
+                vec![expr(one)?],
+            )),
             [one] => {
                 let mut q = expr(one)?;
                 prepend(&mut q, parens_entry(c, m.pos).remove(0))?;
                 Ok(q)
             }
-            many => Ok(Q::node("__block__", meta(vec![closing(Some(c)), at(m.pos)]), exprs_q(many)?)),
+            many => Ok(Q::node(
+                "__block__",
+                meta(vec![closing(Some(c)), at(m.pos)]),
+                exprs_q(many)?,
+            )),
         },
         (Some(c), Body::Clauses(clauses)) => Ok(Q::literal(
             meta(vec![closing(Some(c)), at(m.pos)]),
@@ -469,7 +669,10 @@ fn block(m: &AstMeta, body: &Body) -> Res<Q> {
 /// The expression inside a single pair of parentheses, or the expression itself.
 fn unparenthesised(ast: &Ast) -> &Ast {
     match ast {
-        Ast::Block { body: Body::Exprs(exprs), .. } if exprs.len() == 1 => unparenthesised(&exprs[0]),
+        Ast::Block {
+            body: Body::Exprs(exprs),
+            ..
+        } if exprs.len() == 1 => unparenthesised(&exprs[0]),
         other => other,
     }
 }
@@ -478,23 +681,55 @@ fn unparenthesised(ast: &Ast) -> &Ast {
 /// is the expression, or the segments of an alias). A unary operator written before an alias
 /// chain takes the whole chain, as in `&(Foo).Bar` and `&Foo.Bar`, but `@` binds to its
 /// operand alone, so `@Foo.Bar` is `(@Foo).Bar`.
-fn alias_chain(m: &AstMeta, callee: &Callee, args: &[Ast], do_block: Option<&DoBlock>) -> Res<Option<Q>> {
-    let Callee::Remote { target, dot, name } = callee else { return Ok(None) };
-    let Ast::Alias { segments, .. } = name.as_ref() else { return Ok(None) };
+fn alias_chain(
+    m: &AstMeta,
+    callee: &Callee,
+    args: &[Ast],
+    do_block: Option<&DoBlock>,
+) -> Res<Option<Q>> {
+    let Callee::Remote { target, dot, name } = callee else {
+        return Ok(None);
+    };
+    let Ast::Alias { segments, .. } = name.as_ref() else {
+        return Ok(None);
+    };
     if !args.is_empty() || do_block.is_some() || m.closing.is_some() {
         return Ok(None);
     }
     if let Ast::Alias { segments: head, .. } = unparenthesised(target) {
-        let atoms = head.iter().chain(segments).map(|s| Q::Atom(s.clone())).collect();
+        let atoms = head
+            .iter()
+            .chain(segments)
+            .map(|s| Q::Atom(s.clone()))
+            .collect();
         return Ok(Some(Q::node("__aliases__", meta(vec![at(m.pos)]), atoms)));
     }
-    if let Ast::Unary { meta: op_meta, op, operand } = target.as_ref() {
-        if let (true, Ast::Alias { meta: alias_meta, segments: head }) = (op != "@", unparenthesised(operand)) {
+    if let Ast::Unary {
+        meta: op_meta,
+        op,
+        operand,
+    } = target.as_ref()
+    {
+        if let (
+            true,
+            Ast::Alias {
+                meta: alias_meta,
+                segments: head,
+            },
+        ) = (op != "@", unparenthesised(operand))
+        {
             let joined = Ast::Alias {
-                meta: AstMeta { last: Some(name.meta().pos), ..alias_meta.clone() },
+                meta: AstMeta {
+                    last: Some(name.meta().pos),
+                    ..alias_meta.clone()
+                },
                 segments: head.iter().chain(segments).cloned().collect(),
             };
-            return Ok(Some(Q::node(op, meta(vec![at(op_meta.pos)]), vec![expr(&joined)?])));
+            return Ok(Some(Q::node(
+                op,
+                meta(vec![at(op_meta.pos)]),
+                vec![expr(&joined)?],
+            )));
         }
     }
     let atoms = segments.iter().map(|s| Q::Atom(s.clone()));
@@ -502,7 +737,11 @@ fn alias_chain(m: &AstMeta, callee: &Callee, args: &[Ast], do_block: Option<&DoB
     args.extend(atoms);
     // Elixir places the alias at the dot and records the last segment's position as `last`.
     let last = vec![kv("last", at_kw(name.meta().pos))];
-    Ok(Some(Q::node("__aliases__", meta(vec![last, at(*dot)]), args)))
+    Ok(Some(Q::node(
+        "__aliases__",
+        meta(vec![last, at(*dot)]),
+        args,
+    )))
 }
 
 fn call(m: &AstMeta, callee: &Callee, args: &[Ast], do_block: Option<&DoBlock>) -> Res<Q> {
@@ -516,26 +755,43 @@ fn call(m: &AstMeta, callee: &Callee, args: &[Ast], do_block: Option<&DoBlock>) 
     let (form, id_pos) = match callee {
         Callee::Local(name) => (Q::Atom(name.clone()), m.pos),
         Callee::Remote { target, dot, name } => {
-            let dot_node = Q::node(".", meta(vec![at(*dot)]), vec![expr(target)?, Q::Atom(name_text(name)?)]);
+            let dot_node = Q::node(
+                ".",
+                meta(vec![at(*dot)]),
+                vec![expr(target)?, Q::Atom(name_text(name)?)],
+            );
             (dot_node, name.meta().pos)
         }
-        Callee::Anonymous { target, dot } => (Q::node(".", meta(vec![at(*dot)]), vec![expr(target)?]), *dot),
+        Callee::Anonymous { target, dot } => (
+            Q::node(".", meta(vec![at(*dot)]), vec![expr(target)?]),
+            *dot,
+        ),
         Callee::Container { target, dot } => (
-            Q::node(".", meta(vec![at(*dot)]), vec![expr(target)?, Q::Atom("{}".into())]),
+            Q::node(
+                ".",
+                meta(vec![at(*dot)]),
+                vec![expr(target)?, Q::Atom("{}".into())],
+            ),
             *dot,
         ),
         Callee::Expr(inner) => (expr(inner)?, m.pos),
     };
-    let bare_remote = matches!(callee, Callee::Remote { .. }) && args.is_empty() && do_block.is_none();
+    let bare_remote =
+        matches!(callee, Callee::Remote { .. }) && args.is_empty() && do_block.is_none();
     let quoted_name: Kv = match callee {
         Callee::Remote { name, .. } => match name.as_ref() {
-            Ast::Str { meta: name_meta, .. } => delimiter(name_meta),
+            Ast::Str {
+                meta: name_meta, ..
+            } => delimiter(name_meta),
             _ => Vec::new(),
         },
         _ => Vec::new(),
     };
     let call_meta = match (bare_remote && m.closing.is_none(), do_block) {
-        (true, _) => meta(vec![vec![kv("no_parens", MetaValue::Bool(true))], at(id_pos)]),
+        (true, _) => meta(vec![
+            vec![kv("no_parens", MetaValue::Bool(true))],
+            at(id_pos),
+        ]),
         (false, Some(d)) => {
             let end = d.meta.end.unwrap_or(d.meta.pos);
             meta(vec![
@@ -546,7 +802,12 @@ fn call(m: &AstMeta, callee: &Callee, args: &[Ast], do_block: Option<&DoBlock>) 
                 at(id_pos),
             ])
         }
-        (false, None) => meta(vec![newlines(m.newlines), closing(m.closing), quoted_name.clone(), at(id_pos)]),
+        (false, None) => meta(vec![
+            newlines(m.newlines),
+            closing(m.closing),
+            quoted_name.clone(),
+            at(id_pos),
+        ]),
     };
     Ok(match form {
         Q::Atom(name) => Q::node(&name, call_meta, qargs),
@@ -570,7 +831,10 @@ fn do_pairs(d: &DoBlock) -> Res<Vec<Q>> {
         .iter()
         .map(|s| {
             let key = Q::literal(meta(vec![at(s.meta.pos)]), Q::Atom(s.keyword.clone()));
-            Ok(Q::Tuple2(Box::new(key), Box::new(section_body(&s.keyword, &s.body, s.meta.pos)?)))
+            Ok(Q::Tuple2(
+                Box::new(key),
+                Box::new(section_body(&s.keyword, &s.body, s.meta.pos)?),
+            ))
         })
         .collect()
 }
@@ -594,7 +858,9 @@ fn section_body(keyword: &str, body: &Body, pos: Pos) -> Res<Q> {
             _ if is_do => Ok(Q::node("__block__", meta(vec![at(pos)]), exprs_q(exprs)?)),
             _ => Ok(Q::node("__block__", Meta(Vec::new()), exprs_q(exprs)?)),
         },
-        Body::Clauses(clauses) => Ok(Q::List(clauses.iter().map(clause).collect::<Res<Vec<_>>>()?)),
+        Body::Clauses(clauses) => Ok(Q::List(
+            clauses.iter().map(clause).collect::<Res<Vec<_>>>()?,
+        )),
     }
 }
 
@@ -605,7 +871,11 @@ fn clause(c: &Clause) -> Res<Q> {
     if let Some(guard) = &c.guard {
         let when_pos = c.when_pos.unwrap_or(guard.meta().pos);
         args.push(expr(guard)?);
-        args = vec![Q::node("when", meta(vec![newlines(c.when_newlines), at(when_pos)]), args)];
+        args = vec![Q::node(
+            "when",
+            meta(vec![newlines(c.when_newlines), at(when_pos)]),
+            args,
+        )];
     }
     let body = match c.body.as_slice() {
         [] => Q::literal(meta(vec![at(c.meta.pos)]), Q::Atom("nil".into())),
@@ -673,7 +943,8 @@ fn put_comments(meta: &mut Meta, key: &str, comments: Comments) {
         return;
     }
     meta.delete(key);
-    meta.0.insert(0, (key.to_string(), MetaValue::Comments(comments)));
+    meta.0
+        .insert(0, (key.to_string(), MetaValue::Comments(comments)));
 }
 
 fn pop_comments(meta: &mut Meta, key: &str) -> Comments {
@@ -696,7 +967,12 @@ fn node_meta_comments(q: &Q, key: &str) -> Comments {
 fn node_column(q: &Q) -> Option<i64> {
     match q {
         Q::Node { form, meta, .. } => {
-            if let Q::Node { form: dot, args: Args::List(parts), .. } = &**form {
+            if let Q::Node {
+                form: dot,
+                args: Args::List(parts),
+                ..
+            } = &**form
+            {
                 if dot.atom_name() == Some(".") {
                     if let Some(target) = parts.first() {
                         return node_column(target);
@@ -725,13 +1001,22 @@ pub fn attach_comments(quoted: Q, comments: Vec<Comment>) -> Q {
     append_comments_block(quoted, comments)
 }
 
-fn attach_to(q: Q, comments: Comments, boundary: Option<i64>, collect: bool) -> (Q, Comments, Info) {
+fn attach_to(
+    q: Q,
+    comments: Comments,
+    boundary: Option<i64>,
+    collect: bool,
+) -> (Q, Comments, Info) {
     match q {
         Q::Node { form, meta, args } => attach_node(*form, meta, args, comments, boundary, collect),
         Q::Tuple2(left, right) => {
             let (left, comments, left_info) = attach_to(*left, comments, None, collect);
             let (right, comments, right_info) = attach_to(*right, comments, boundary, collect);
-            (Q::Tuple2(Box::new(left), Box::new(right)), comments, merge_info(left_info, right_info))
+            (
+                Q::Tuple2(Box::new(left), Box::new(right)),
+                comments,
+                merge_info(left_info, right_info),
+            )
         }
         Q::List(items) => {
             let (items, comments, info) = attach_list(items, comments, boundary, collect);
@@ -744,7 +1029,14 @@ fn attach_to(q: Q, comments: Comments, boundary: Option<i64>, collect: bool) -> 
 /// The keyword and line of a do-block section, `{{:__block__, meta, [key]}, body}`.
 fn section_key(q: &Q) -> Option<(&str, Option<i64>)> {
     let Q::Tuple2(key, _) = q else { return None };
-    let Q::Node { form, meta, args: Args::List(items) } = &**key else { return None };
+    let Q::Node {
+        form,
+        meta,
+        args: Args::List(items),
+    } = &**key
+    else {
+        return None;
+    };
     if !is_atom_named(form, "__block__") {
         return None;
     }
@@ -770,7 +1062,12 @@ fn section_boundary(cur: &Q, next: &Q) -> Option<i64> {
 
 /// `attach_comments_to_quoted/4` over a list. Each item but the last gets no boundary, the last
 /// one gets the outer boundary, and a do-section gets the line of the section after it.
-fn attach_list(items: Vec<Q>, comments: Comments, boundary: Option<i64>, collect: bool) -> (Vec<Q>, Comments, Info) {
+fn attach_list(
+    items: Vec<Q>,
+    comments: Comments,
+    boundary: Option<i64>,
+    collect: bool,
+) -> (Vec<Q>, Comments, Info) {
     let mut out = Vec::with_capacity(items.len());
     let mut info = no_info();
     let mut comments = comments;
@@ -803,7 +1100,8 @@ fn attach_node(
     let collect_children = collect || interpolated(&form, &meta);
     let (args, comments, args_info) = match args {
         Args::List(items) => {
-            let (items, comments, info) = attach_list(items, comments, child_boundary, collect_children);
+            let (items, comments, info) =
+                attach_list(items, comments, child_boundary, collect_children);
             (Args::List(items), comments, info)
         }
         Args::Context(context) => (Args::Context(context), comments, no_info()),
@@ -815,7 +1113,15 @@ fn attach_node(
     let (meta, mut args) = promote_binary_left_leading(&form, meta, args);
     promote_nested_binary_leading(&form, &mut args);
     let (meta, args, comments) = attach_trailing(&form, meta, args, comments, node_boundary);
-    collect_node(Q::Node { form: Box::new(form), meta, args }, comments, collect)
+    collect_node(
+        Q::Node {
+            form: Box::new(form),
+            meta,
+            args,
+        },
+        comments,
+        collect,
+    )
 }
 
 /// `maybe_attach_leading_comments/2`: a node takes the comments above its line, except a stab
@@ -880,7 +1186,11 @@ fn interpolated(form: &Q, meta: &Meta) -> bool {
     }
     match form {
         Q::Atom(name) => name == "<<>>" || name.starts_with("sigil_"),
-        Q::Node { form: dot, args: Args::List(parts), .. } => {
+        Q::Node {
+            form: dot,
+            args: Args::List(parts),
+            ..
+        } => {
             dot.atom_name() == Some(".")
                 && matches!(
                     parts.as_slice(),
@@ -923,8 +1233,13 @@ fn attach_trailing(
     let mut comments = comments;
     let mut meta = meta;
     let attached = split_while(&mut comments, |c| (c.line as i64) < line);
-    let empty_block = is_atom_named(form, "__block__") && matches!(&args, Args::List(items) if items.is_empty());
-    let key = if empty_block { "leading_comments" } else { "trailing_comments" };
+    let empty_block =
+        is_atom_named(form, "__block__") && matches!(&args, Args::List(items) if items.is_empty());
+    let key = if empty_block {
+        "leading_comments"
+    } else {
+        "trailing_comments"
+    };
     put_comments(&mut meta, key, attached);
     (meta, args, comments)
 }
@@ -932,7 +1247,12 @@ fn attach_trailing(
 /// `collect_node_comments/3`: with `collect`, a node inside an interpolation hands its comments
 /// up; inline trailing comments (no newline before them) join the leading ones.
 fn collect_node(node: Q, comments: Comments, collect: bool) -> (Q, Comments, Info) {
-    let Q::Node { form, mut meta, args } = node else {
+    let Q::Node {
+        form,
+        mut meta,
+        args,
+    } = node
+    else {
         return (node, comments, no_info());
     };
     if !collect {
@@ -940,7 +1260,9 @@ fn collect_node(node: Q, comments: Comments, collect: bool) -> (Q, Comments, Inf
     }
     let mut leading = pop_comments(&mut meta, "leading_comments");
     let trailing = pop_comments(&mut meta, "trailing_comments");
-    let (inline, trailing): (Comments, Comments) = trailing.into_iter().partition(|c| c.previous_eol_count == 0);
+    let (inline, trailing): (Comments, Comments) = trailing
+        .into_iter()
+        .partition(|c| c.previous_eol_count == 0);
     leading.extend(inline);
     (Q::Node { form, meta, args }, comments, (leading, trailing))
 }
@@ -975,7 +1297,10 @@ fn promote_binary_left_leading(form: &Q, meta: Meta, args: Args) -> (Meta, Args)
     let mut meta = meta;
     let mut args = args;
     if let Args::List(items) = &mut args {
-        if let Some(Q::Node { meta: left_meta, .. }) = items.first_mut() {
+        if let Some(Q::Node {
+            meta: left_meta, ..
+        }) = items.first_mut()
+        {
             left_meta.delete("leading_comments");
         }
     }
@@ -988,15 +1313,26 @@ fn promote_binary_left_leading(form: &Q, meta: Meta, args: Args) -> (Meta, Args)
 fn promote_nested_binary_leading(form: &Q, args: &mut Args) {
     let Some(name) = form.atom_name() else { return };
     let Args::List(items) = args else { return };
-    let [_, right] = items.as_mut_slice() else { return };
-    let Q::Node { form: nested_form, meta: nested_meta, args: Args::List(nested_items) } = right else {
+    let [_, right] = items.as_mut_slice() else {
         return;
     };
-    let Some(nested_name) = nested_form.atom_name() else { return };
+    let Q::Node {
+        form: nested_form,
+        meta: nested_meta,
+        args: Args::List(nested_items),
+    } = right
+    else {
+        return;
+    };
+    let Some(nested_name) = nested_form.atom_name() else {
+        return;
+    };
     if nested_name == name || binary_op(name).is_none() || binary_op(nested_name).is_none() {
         return;
     }
-    let [nested_left, _] = nested_items.as_mut_slice() else { return };
+    let [nested_left, _] = nested_items.as_mut_slice() else {
+        return;
+    };
     let column = node_column(nested_left);
     let comments = node_meta_comments(nested_left, "leading_comments");
     if comments.is_empty() {
@@ -1029,10 +1365,16 @@ fn separate_trailing(quoted: &Q, comments: Comments) -> Comments {
 
 fn is_trailing_separator(q: &Q) -> bool {
     match q {
-        Q::Node { form, args: Args::List(items), .. } if is_atom_named(form, "__block__") => {
-            items.last().is_some_and(is_trailing_separator)
-        }
-        Q::Node { meta, args: Args::List(_), .. } => meta.get("closing").is_none(),
+        Q::Node {
+            form,
+            args: Args::List(items),
+            ..
+        } if is_atom_named(form, "__block__") => items.last().is_some_and(is_trailing_separator),
+        Q::Node {
+            meta,
+            args: Args::List(_),
+            ..
+        } => meta.get("closing").is_none(),
         _ => false,
     }
 }
@@ -1044,19 +1386,29 @@ fn append_comments_block(quoted: Q, comments: Comments) -> Q {
         return quoted;
     }
     match quoted {
-        Q::Node { form, mut meta, args } => {
+        Q::Node {
+            form,
+            mut meta,
+            args,
+        } => {
             match meta.get("trailing_comments").cloned() {
                 Some(MetaValue::Comments(mut existing)) => {
                     existing.extend(comments);
                     meta.put("trailing_comments", MetaValue::Comments(existing));
                 }
-                _ => meta.0.push(("trailing_comments".to_string(), MetaValue::Comments(comments))),
+                _ => meta.0.push((
+                    "trailing_comments".to_string(),
+                    MetaValue::Comments(comments),
+                )),
             }
             Q::Node { form, meta, args }
         }
         other => Q::node(
             "__block__",
-            Meta(vec![("trailing_comments".to_string(), MetaValue::Comments(comments))]),
+            Meta(vec![(
+                "trailing_comments".to_string(),
+                MetaValue::Comments(comments),
+            )]),
             vec![other],
         ),
     }
@@ -1101,11 +1453,18 @@ mod tests {
     }
 
     fn var(name: &str, line: i64, column: i64) -> Q {
-        Q::var(name, m(vec![("line", i(line)), ("column", i(column))]), "nil")
+        Q::var(
+            name,
+            m(vec![("line", i(line)), ("column", i(column))]),
+            "nil",
+        )
     }
 
     fn int(tok: &str, line: i64, column: i64) -> Q {
-        lit(vec![("token", s(tok)), ("line", i(line)), ("column", i(column))], Q::Integer(tok.to_string()))
+        lit(
+            vec![("token", s(tok)), ("line", i(line)), ("column", i(column))],
+            Q::Integer(tok.to_string()),
+        )
     }
 
     fn t2(first: Q, second: Q) -> Q {
@@ -1127,7 +1486,10 @@ mod tests {
     fn float_literal_is_wrapped_with_its_token() {
         assert_eq!(
             conv("1.5"),
-            lit(vec![("token", s("1.5")), ("line", i(1)), ("column", i(1))], Q::Float("1.5".into()))
+            lit(
+                vec![("token", s("1.5")), ("line", i(1)), ("column", i(1))],
+                Q::Float("1.5".into())
+            )
         );
     }
 
@@ -1135,84 +1497,162 @@ mod tests {
     fn char_literal_carries_codepoint_and_token() {
         assert_eq!(
             conv("?a"),
-            lit(vec![("token", s("?a")), ("line", i(1)), ("column", i(1))], Q::Integer("97".into()))
+            lit(
+                vec![("token", s("?a")), ("line", i(1)), ("column", i(1))],
+                Q::Integer("97".into())
+            )
         );
     }
 
     #[test]
     fn attribute_binds_tighter_than_the_dot_in_alias_chains() {
-        let Q::Node { form, args: Args::List(parts), .. } = conv("@Foo.Baz") else { panic!("not an alias chain") };
+        let Q::Node {
+            form,
+            args: Args::List(parts),
+            ..
+        } = conv("@Foo.Baz")
+        else {
+            panic!("not an alias chain")
+        };
         assert_eq!(form.atom_name(), Some("__aliases__"));
-        let [Q::Node { form: attr, .. }, Q::Atom(last)] = parts.as_slice() else { panic!("unexpected parts") };
+        let [Q::Node { form: attr, .. }, Q::Atom(last)] = parts.as_slice() else {
+            panic!("unexpected parts")
+        };
         assert_eq!(attr.atom_name(), Some("@"));
         assert_eq!(last, "Baz");
     }
 
     #[test]
     fn unary_operator_takes_the_whole_alias_chain_after_parenthesised_head() {
-        let Q::Node { form, args: Args::List(parts), .. } = conv("&(Foo).Bar") else { panic!("not a call") };
+        let Q::Node {
+            form,
+            args: Args::List(parts),
+            ..
+        } = conv("&(Foo).Bar")
+        else {
+            panic!("not a call")
+        };
         assert_eq!(form.atom_name(), Some("&"));
-        let [Q::Node { form: chain, args: Args::List(atoms), .. }] = parts.as_slice() else { panic!("no alias") };
+        let [Q::Node {
+            form: chain,
+            args: Args::List(atoms),
+            ..
+        }] = parts.as_slice()
+        else {
+            panic!("no alias")
+        };
         assert_eq!(chain.atom_name(), Some("__aliases__"));
         assert_eq!(atoms, &vec![Q::Atom("Foo".into()), Q::Atom("Bar".into())]);
     }
 
     #[test]
     fn escaped_delimiter_is_unescaped_and_other_escapes_stay() {
-        assert_eq!(unescape_delimiter("a\\\"b\\n\\\\", Some("\"")), "a\"b\\n\\\\");
+        assert_eq!(
+            unescape_delimiter("a\\\"b\\n\\\\", Some("\"")),
+            "a\"b\\n\\\\"
+        );
         assert_eq!(unescape_delimiter("\\'x", Some("'")), "'x");
         assert_eq!(unescape_delimiter("\\\"", None), "\\\"");
-        assert_eq!(unescape_delimiter("bar \\\"\"\"\n", Some("\"\"\"")), "bar \"\"\"\n");
-        assert_eq!(unescape_delimiter("\\\\\"\"\"", Some("\"\"\"")), "\\\\\"\"\"");
+        assert_eq!(
+            unescape_delimiter("bar \\\"\"\"\n", Some("\"\"\"")),
+            "bar \"\"\"\n"
+        );
+        assert_eq!(
+            unescape_delimiter("\\\\\"\"\"", Some("\"\"\"")),
+            "\\\\\"\"\""
+        );
     }
 
     #[test]
     fn unary_operand_of_in_is_rearranged_outside_the_in() {
-        assert_eq!(crate::format::format_string("!!foo in bar\n", 98).unwrap(), "!((!foo) in bar)");
-        assert_eq!(crate::format::format_string("(!foo) in bar\n", 98).unwrap(), "(!foo) in bar");
+        assert_eq!(
+            crate::format::format_string("!!foo in bar\n", 98).unwrap(),
+            "!((!foo) in bar)"
+        );
+        assert_eq!(
+            crate::format::format_string("(!foo) in bar\n", 98).unwrap(),
+            "(!foo) in bar"
+        );
     }
 
     #[test]
     fn quoted_keyword_keys_keep_their_escapes() {
-        assert_eq!(crate::format::format_string("x = [\"a\\\\b\": 1]\n", 98).unwrap(), "x = [\"a\\\\b\": 1]");
-        assert_eq!(crate::format::format_string("x = [\"\\xFF\": 1]\n", 98).unwrap(), "x = [\"\\xFF\": 1]");
+        assert_eq!(
+            crate::format::format_string("x = [\"a\\\\b\": 1]\n", 98).unwrap(),
+            "x = [\"a\\\\b\": 1]"
+        );
+        assert_eq!(
+            crate::format::format_string("x = [\"\\xFF\": 1]\n", 98).unwrap(),
+            "x = [\"\\xFF\": 1]"
+        );
     }
 
     #[test]
     fn sole_unquote_splicing_in_a_do_block_keeps_its_parens() {
         assert_eq!(
-            crate::format::format_string("quote do\n  unquote_splicing(checks)\nend\n", 98).unwrap(),
+            crate::format::format_string("quote do\n  unquote_splicing(checks)\nend\n", 98)
+                .unwrap(),
             "quote do\n  (unquote_splicing(checks))\nend"
         );
         assert_eq!(
-            crate::format::format_string("quote do\n  a\n  unquote_splicing(checks)\nend\n", 98).unwrap(),
+            crate::format::format_string("quote do\n  a\n  unquote_splicing(checks)\nend\n", 98)
+                .unwrap(),
             "quote do\n  a\n  unquote_splicing(checks)\nend"
         );
     }
 
     #[test]
     fn escaped_heredoc_delimiter_in_a_sigil_is_written_back_escaped() {
-        assert_eq!(crate::format::format_string("x = ~S\"\"\"\na\\\"\"\"\n\"\"\"\n", 98).unwrap(), "x = ~S\"\"\"\na\\\"\"\"\n\"\"\"");
+        assert_eq!(
+            crate::format::format_string("x = ~S\"\"\"\na\\\"\"\"\n\"\"\"\n", 98).unwrap(),
+            "x = ~S\"\"\"\na\\\"\"\"\n\"\"\""
+        );
     }
 
     #[test]
     fn escaped_quote_in_a_quoted_atom_is_unescaped() {
-        let Q::Node { args: Args::List(args), .. } = conv(":\"a\\\"b\"") else { panic!("not a literal") };
+        let Q::Node {
+            args: Args::List(args),
+            ..
+        } = conv(":\"a\\\"b\"")
+        else {
+            panic!("not a literal")
+        };
         assert_eq!(args, vec![Q::Atom("a\"b".into())]);
     }
 
     #[test]
     fn sigil_modifiers_are_a_charlist_or_an_empty_list() {
-        let Q::Node { form, args: Args::List(args), .. } = conv("~w(a)s") else { panic!("not a sigil") };
+        let Q::Node {
+            form,
+            args: Args::List(args),
+            ..
+        } = conv("~w(a)s")
+        else {
+            panic!("not a sigil")
+        };
         assert_eq!(form.atom_name(), Some("sigil_w"));
         assert_eq!(args[1], Q::Charlist("s".into()));
-        let Q::Node { args: Args::List(args), .. } = conv("~w(a)") else { panic!("not a sigil") };
+        let Q::Node {
+            args: Args::List(args),
+            ..
+        } = conv("~w(a)")
+        else {
+            panic!("not a sigil")
+        };
         assert_eq!(args[1], Q::List(Vec::new()));
     }
 
     #[test]
     fn dotted_alias_after_an_expression_joins_every_segment() {
-        let Q::Node { form, args: Args::List(parts), .. } = conv("x.Foo.Bar") else { panic!("not an alias chain") };
+        let Q::Node {
+            form,
+            args: Args::List(parts),
+            ..
+        } = conv("x.Foo.Bar")
+        else {
+            panic!("not an alias chain")
+        };
         assert_eq!(form.atom_name(), Some("__aliases__"));
         assert_eq!(parts.len(), 3);
         assert_eq!(parts[1..], [Q::Atom("Foo".into()), Q::Atom("Bar".into())]);
@@ -1220,15 +1660,35 @@ mod tests {
 
     #[test]
     fn escaped_delimiter_is_unescaped_in_interpolated_strings() {
-        let Q::Node { args: Args::List(parts), .. } = conv("\"a \\\"b\\\" #{c}\"") else { panic!("not a binary") };
+        let Q::Node {
+            args: Args::List(parts),
+            ..
+        } = conv("\"a \\\"b\\\" #{c}\"")
+        else {
+            panic!("not a binary")
+        };
         assert_eq!(parts[0], Q::Binary("a \"b\" ".into()));
     }
 
     #[test]
     fn not_in_is_not_wrapping_in() {
-        let Q::Node { form, args: Args::List(args), .. } = conv("a not in b") else { panic!("not a call") };
+        let Q::Node {
+            form,
+            args: Args::List(args),
+            ..
+        } = conv("a not in b")
+        else {
+            panic!("not a call")
+        };
         assert_eq!(form.atom_name(), Some("not"));
-        let [Q::Node { form: inner, args: Args::List(inner_args), .. }] = args.as_slice() else { panic!("no inner call") };
+        let [Q::Node {
+            form: inner,
+            args: Args::List(inner_args),
+            ..
+        }] = args.as_slice()
+        else {
+            panic!("no inner call")
+        };
         assert_eq!(inner.atom_name(), Some("in"));
         assert_eq!(inner_args.len(), 2);
     }
@@ -1239,7 +1699,10 @@ mod tests {
             conv("(..)"),
             Q::node(
                 "..",
-                meta(vec![parens_entry(Pos { line: 1, column: 4 }, Pos { line: 1, column: 1 }), at(Pos { line: 1, column: 2 })]),
+                meta(vec![
+                    parens_entry(Pos { line: 1, column: 4 }, Pos { line: 1, column: 1 }),
+                    at(Pos { line: 1, column: 2 })
+                ]),
                 Vec::new(),
             )
         );
@@ -1249,51 +1712,84 @@ mod tests {
     fn char_escape_literal_decodes_codepoint() {
         assert_eq!(
             conv("?\\n"),
-            lit(vec![("token", s("?\\n")), ("line", i(1)), ("column", i(1))], Q::Integer("10".into()))
+            lit(
+                vec![("token", s("?\\n")), ("line", i(1)), ("column", i(1))],
+                Q::Integer("10".into())
+            )
         );
     }
 
     #[test]
     fn atom_literal_has_no_token() {
-        assert_eq!(conv(":foo"), lit(vec![("line", i(1)), ("column", i(1))], Q::Atom("foo".into())));
+        assert_eq!(
+            conv(":foo"),
+            lit(
+                vec![("line", i(1)), ("column", i(1))],
+                Q::Atom("foo".into())
+            )
+        );
     }
 
     #[test]
     fn colon_true_atom_has_format_atom() {
         assert_eq!(
             conv(":true"),
-            lit(vec![("format", a("atom")), ("line", i(1)), ("column", i(1))], Q::Atom("true".into()))
+            lit(
+                vec![("format", a("atom")), ("line", i(1)), ("column", i(1))],
+                Q::Atom("true".into())
+            )
         );
     }
 
     #[test]
     fn operator_atom_drops_the_colon() {
-        assert_eq!(conv(":+"), lit(vec![("line", i(1)), ("column", i(1))], Q::Atom("+".into())));
+        assert_eq!(
+            conv(":+"),
+            lit(vec![("line", i(1)), ("column", i(1))], Q::Atom("+".into()))
+        );
     }
 
     #[test]
     fn quoted_atom_has_delimiter() {
         assert_eq!(
             conv(":\"a b\""),
-            lit(vec![("delimiter", s("\"")), ("line", i(1)), ("column", i(1))], Q::Atom("a b".into()))
+            lit(
+                vec![("delimiter", s("\"")), ("line", i(1)), ("column", i(1))],
+                Q::Atom("a b".into())
+            )
         );
     }
 
     #[test]
     fn true_literal_is_wrapped_atom() {
-        assert_eq!(conv("true"), lit(vec![("line", i(1)), ("column", i(1))], Q::Atom("true".into())));
+        assert_eq!(
+            conv("true"),
+            lit(
+                vec![("line", i(1)), ("column", i(1))],
+                Q::Atom("true".into())
+            )
+        );
     }
 
     #[test]
     fn nil_literal_is_wrapped_atom() {
-        assert_eq!(conv("nil"), lit(vec![("line", i(1)), ("column", i(1))], Q::Atom("nil".into())));
+        assert_eq!(
+            conv("nil"),
+            lit(
+                vec![("line", i(1)), ("column", i(1))],
+                Q::Atom("nil".into())
+            )
+        );
     }
 
     #[test]
     fn double_quoted_string_has_delimiter_and_raw_binary() {
         assert_eq!(
             conv("\"abc\""),
-            lit(vec![("delimiter", s("\"")), ("line", i(1)), ("column", i(1))], Q::Binary("abc".into()))
+            lit(
+                vec![("delimiter", s("\"")), ("line", i(1)), ("column", i(1))],
+                Q::Binary("abc".into())
+            )
         );
     }
 
@@ -1301,7 +1797,10 @@ mod tests {
     fn single_quoted_string_is_a_charlist() {
         assert_eq!(
             conv("'abc'"),
-            lit(vec![("delimiter", s("'")), ("line", i(1)), ("column", i(1))], Q::Charlist("abc".into()))
+            lit(
+                vec![("delimiter", s("'")), ("line", i(1)), ("column", i(1))],
+                Q::Charlist("abc".into())
+            )
         );
     }
 
@@ -1313,7 +1812,11 @@ mod tests {
                 "sigil_r",
                 vec![("delimiter", s("/")), ("line", i(1)), ("column", i(1))],
                 vec![
-                    node("<<>>", vec![("line", i(1)), ("column", i(1))], vec![Q::Binary("a".into())]),
+                    node(
+                        "<<>>",
+                        vec![("line", i(1)), ("column", i(1))],
+                        vec![Q::Binary("a".into())]
+                    ),
                     Q::Charlist("i".into()),
                 ],
             )
@@ -1327,7 +1830,10 @@ mod tests {
             lit(
                 vec![("closing", kw(1, 6)), ("line", i(1)), ("column", i(1))],
                 Q::List(vec![t2(
-                    lit(vec![("format", a("keyword")), ("line", i(1)), ("column", i(2))], Q::Atom("a".into())),
+                    lit(
+                        vec![("format", a("keyword")), ("line", i(1)), ("column", i(2))],
+                        Q::Atom("a".into())
+                    ),
                     int("1", 1, 5),
                 )]),
             )
@@ -1382,7 +1888,10 @@ mod tests {
     fn empty_list_is_wrapped() {
         assert_eq!(
             conv("[]"),
-            lit(vec![("closing", kw(1, 2)), ("line", i(1)), ("column", i(1))], Q::List(vec![]))
+            lit(
+                vec![("closing", kw(1, 2)), ("line", i(1)), ("column", i(1))],
+                Q::List(vec![])
+            )
         );
     }
 
@@ -1429,7 +1938,10 @@ mod tests {
                 "%{}",
                 vec![("closing", kw(1, 7)), ("line", i(1)), ("column", i(1))],
                 vec![t2(
-                    lit(vec![("format", a("keyword")), ("line", i(1)), ("column", i(3))], Q::Atom("a".into())),
+                    lit(
+                        vec![("format", a("keyword")), ("line", i(1)), ("column", i(3))],
+                        Q::Atom("a".into())
+                    ),
                     int("1", 1, 6),
                 )],
             )
@@ -1444,8 +1956,16 @@ mod tests {
                 "%",
                 vec![("line", i(1)), ("column", i(1))],
                 vec![
-                    node("__aliases__", vec![("last", kw(1, 2)), ("line", i(1)), ("column", i(2))], vec![Q::Atom("Foo".into())]),
-                    node("%{}", vec![("closing", kw(1, 6)), ("line", i(1)), ("column", i(5))], vec![]),
+                    node(
+                        "__aliases__",
+                        vec![("last", kw(1, 2)), ("line", i(1)), ("column", i(2))],
+                        vec![Q::Atom("Foo".into())]
+                    ),
+                    node(
+                        "%{}",
+                        vec![("closing", kw(1, 6)), ("line", i(1)), ("column", i(5))],
+                        vec![]
+                    ),
                 ],
             )
         );
@@ -1459,7 +1979,14 @@ mod tests {
             conv("(1)"),
             lit(
                 vec![
-                    ("parens", MetaValue::Kw(m(vec![("closing", kw(1, 3)), ("line", i(1)), ("column", i(1))]))),
+                    (
+                        "parens",
+                        MetaValue::Kw(m(vec![
+                            ("closing", kw(1, 3)),
+                            ("line", i(1)),
+                            ("column", i(1))
+                        ]))
+                    ),
                     ("token", s("1")),
                     ("line", i(1)),
                     ("column", i(2)),
@@ -1476,7 +2003,14 @@ mod tests {
             node(
                 "__block__",
                 vec![
-                    ("parens", MetaValue::Kw(m(vec![("closing", kw(1, 2)), ("line", i(1)), ("column", i(1))]))),
+                    (
+                        "parens",
+                        MetaValue::Kw(m(vec![
+                            ("closing", kw(1, 2)),
+                            ("line", i(1)),
+                            ("column", i(1))
+                        ]))
+                    ),
                     ("line", i(1)),
                     ("column", i(1)),
                 ],
@@ -1495,7 +2029,14 @@ mod tests {
                 vec![
                     lit(
                         vec![
-                            ("end_of_expression", MetaValue::Kw(m(vec![("newlines", i(0)), ("line", i(1)), ("column", i(3))]))),
+                            (
+                                "end_of_expression",
+                                MetaValue::Kw(m(vec![
+                                    ("newlines", i(0)),
+                                    ("line", i(1)),
+                                    ("column", i(3))
+                                ]))
+                            ),
                             ("token", s("1")),
                             ("line", i(1)),
                             ("column", i(2)),
@@ -1513,7 +2054,14 @@ mod tests {
         let first = Q::var(
             "a",
             m(vec![
-                ("end_of_expression", MetaValue::Kw(m(vec![("newlines", i(0)), ("line", i(1)), ("column", i(2))]))),
+                (
+                    "end_of_expression",
+                    MetaValue::Kw(m(vec![
+                        ("newlines", i(0)),
+                        ("line", i(1)),
+                        ("column", i(2)),
+                    ])),
+                ),
                 ("line", i(1)),
                 ("column", i(1)),
             ]),
@@ -1529,7 +2077,11 @@ mod tests {
             m(vec![
                 (
                     "end_of_expression",
-                    MetaValue::Kw(m(vec![("newlines", i(1)), ("line", i(1)), ("column", i(2))])),
+                    MetaValue::Kw(m(vec![
+                        ("newlines", i(1)),
+                        ("line", i(1)),
+                        ("column", i(2)),
+                    ])),
                 ),
                 ("line", i(1)),
                 ("column", i(1)),
@@ -1567,7 +2119,11 @@ mod tests {
     fn local_call_without_parens_has_no_closing() {
         assert_eq!(
             conv("foo 1"),
-            node("foo", vec![("line", i(1)), ("column", i(1))], vec![int("1", 1, 5)])
+            node(
+                "foo",
+                vec![("line", i(1)), ("column", i(1))],
+                vec![int("1", 1, 5)]
+            )
         );
     }
 
@@ -1575,7 +2131,11 @@ mod tests {
     fn empty_call_with_parens_has_no_arguments() {
         assert_eq!(
             conv("foo()"),
-            node("foo", vec![("closing", kw(1, 5)), ("line", i(1)), ("column", i(1))], vec![])
+            node(
+                "foo",
+                vec![("closing", kw(1, 5)), ("line", i(1)), ("column", i(1))],
+                vec![]
+            )
         );
     }
 
@@ -1585,7 +2145,11 @@ mod tests {
             ".",
             vec![("line", i(1)), ("column", i(4))],
             vec![
-                node("__aliases__", vec![("last", kw(1, 1)), ("line", i(1)), ("column", i(1))], vec![Q::Atom("Mod".into())]),
+                node(
+                    "__aliases__",
+                    vec![("last", kw(1, 1)), ("line", i(1)), ("column", i(1))],
+                    vec![Q::Atom("Mod".into())],
+                ),
                 Q::Atom("fun".into()),
             ],
         );
@@ -1593,7 +2157,11 @@ mod tests {
             conv("Mod.fun(1)"),
             Q::node_form(
                 dot,
-                m(vec![("closing", kw(1, 10)), ("line", i(1)), ("column", i(5))]),
+                m(vec![
+                    ("closing", kw(1, 10)),
+                    ("line", i(1)),
+                    ("column", i(5))
+                ]),
                 vec![int("1", 1, 9)],
             )
         );
@@ -1605,22 +2173,46 @@ mod tests {
             ".",
             vec![("line", i(1)), ("column", i(4))],
             vec![
-                node("__aliases__", vec![("last", kw(1, 1)), ("line", i(1)), ("column", i(1))], vec![Q::Atom("Mod".into())]),
+                node(
+                    "__aliases__",
+                    vec![("last", kw(1, 1)), ("line", i(1)), ("column", i(1))],
+                    vec![Q::Atom("Mod".into())],
+                ),
                 Q::Atom("fun".into()),
             ],
         );
         assert_eq!(
             conv("Mod.fun"),
-            Q::node_form(dot, m(vec![("no_parens", MetaValue::Bool(true)), ("line", i(1)), ("column", i(5))]), vec![])
+            Q::node_form(
+                dot,
+                m(vec![
+                    ("no_parens", MetaValue::Bool(true)),
+                    ("line", i(1)),
+                    ("column", i(5))
+                ]),
+                vec![]
+            )
         );
     }
 
     #[test]
     fn anonymous_call_uses_dot_position() {
-        let dot = Q::node(".", m(vec![("line", i(1)), ("column", i(2))]), vec![var("f", 1, 1)]);
+        let dot = Q::node(
+            ".",
+            m(vec![("line", i(1)), ("column", i(2))]),
+            vec![var("f", 1, 1)],
+        );
         assert_eq!(
             conv("f.(1)"),
-            Q::node_form(dot, m(vec![("closing", kw(1, 5)), ("line", i(1)), ("column", i(2))]), vec![int("1", 1, 4)])
+            Q::node_form(
+                dot,
+                m(vec![
+                    ("closing", kw(1, 5)),
+                    ("line", i(1)),
+                    ("column", i(2))
+                ]),
+                vec![int("1", 1, 4)]
+            )
         );
     }
 
@@ -1632,7 +2224,10 @@ mod tests {
                 "foo",
                 vec![("line", i(1)), ("column", i(1))],
                 vec![Q::List(vec![t2(
-                    lit(vec![("format", a("keyword")), ("line", i(1)), ("column", i(5))], Q::Atom("a".into())),
+                    lit(
+                        vec![("format", a("keyword")), ("line", i(1)), ("column", i(5))],
+                        Q::Atom("a".into())
+                    ),
                     int("1", 1, 8),
                 )])],
             )
@@ -1644,14 +2239,24 @@ mod tests {
         let body = lit(
             vec![
                 ("parens", kw(1, 5)),
-                ("end_of_expression", MetaValue::Kw(m(vec![("newlines", i(1)), ("line", i(2)), ("column", i(4))]))),
+                (
+                    "end_of_expression",
+                    MetaValue::Kw(m(vec![
+                        ("newlines", i(1)),
+                        ("line", i(2)),
+                        ("column", i(4)),
+                    ])),
+                ),
                 ("token", s("1")),
                 ("line", i(2)),
                 ("column", i(3)),
             ],
             Q::Integer("1".into()),
         );
-        let pairs = Q::List(vec![t2(lit(vec![("line", i(1)), ("column", i(5))], Q::Atom("do".into())), body)]);
+        let pairs = Q::List(vec![t2(
+            lit(vec![("line", i(1)), ("column", i(5))], Q::Atom("do".into())),
+            body,
+        )]);
         assert_eq!(
             conv("foo do\n  1\nend"),
             node(
@@ -1672,7 +2277,14 @@ mod tests {
         let do_body = lit(
             vec![
                 ("parens", kw(1, 5)),
-                ("end_of_expression", MetaValue::Kw(m(vec![("newlines", i(1)), ("line", i(2)), ("column", i(4))]))),
+                (
+                    "end_of_expression",
+                    MetaValue::Kw(m(vec![
+                        ("newlines", i(1)),
+                        ("line", i(2)),
+                        ("column", i(4)),
+                    ])),
+                ),
                 ("token", s("1")),
                 ("line", i(2)),
                 ("column", i(3)),
@@ -1681,7 +2293,14 @@ mod tests {
         );
         let else_body = lit(
             vec![
-                ("end_of_expression", MetaValue::Kw(m(vec![("newlines", i(1)), ("line", i(4)), ("column", i(4))]))),
+                (
+                    "end_of_expression",
+                    MetaValue::Kw(m(vec![
+                        ("newlines", i(1)),
+                        ("line", i(4)),
+                        ("column", i(4)),
+                    ])),
+                ),
                 ("token", s("2")),
                 ("line", i(4)),
                 ("column", i(3)),
@@ -1689,14 +2308,28 @@ mod tests {
             Q::Integer("2".into()),
         );
         let pairs = Q::List(vec![
-            t2(lit(vec![("line", i(1)), ("column", i(5))], Q::Atom("do".into())), do_body),
-            t2(lit(vec![("line", i(3)), ("column", i(1))], Q::Atom("else".into())), else_body),
+            t2(
+                lit(vec![("line", i(1)), ("column", i(5))], Q::Atom("do".into())),
+                do_body,
+            ),
+            t2(
+                lit(
+                    vec![("line", i(3)), ("column", i(1))],
+                    Q::Atom("else".into()),
+                ),
+                else_body,
+            ),
         ]);
         assert_eq!(
             conv("foo do\n  1\nelse\n  2\nend"),
             node(
                 "foo",
-                vec![("do", kw(1, 5)), ("end", kw(5, 1)), ("line", i(1)), ("column", i(1))],
+                vec![
+                    ("do", kw(1, 5)),
+                    ("end", kw(5, 1)),
+                    ("line", i(1)),
+                    ("column", i(1))
+                ],
                 vec![pairs],
             )
         );
@@ -1711,7 +2344,14 @@ mod tests {
                 Q::var(
                     "a",
                     m(vec![
-                        ("end_of_expression", MetaValue::Kw(m(vec![("newlines", i(1)), ("line", i(2)), ("column", i(4))]))),
+                        (
+                            "end_of_expression",
+                            MetaValue::Kw(m(vec![
+                                ("newlines", i(1)),
+                                ("line", i(2)),
+                                ("column", i(4)),
+                            ])),
+                        ),
                         ("line", i(2)),
                         ("column", i(3)),
                     ]),
@@ -1720,7 +2360,14 @@ mod tests {
                 Q::var(
                     "b",
                     m(vec![
-                        ("end_of_expression", MetaValue::Kw(m(vec![("newlines", i(1)), ("line", i(3)), ("column", i(4))]))),
+                        (
+                            "end_of_expression",
+                            MetaValue::Kw(m(vec![
+                                ("newlines", i(1)),
+                                ("line", i(3)),
+                                ("column", i(4)),
+                            ])),
+                        ),
                         ("line", i(3)),
                         ("column", i(3)),
                     ]),
@@ -1732,7 +2379,12 @@ mod tests {
             conv("foo do\n  a\n  b\nend"),
             node(
                 "foo",
-                vec![("do", kw(1, 5)), ("end", kw(4, 1)), ("line", i(1)), ("column", i(1))],
+                vec![
+                    ("do", kw(1, 5)),
+                    ("end", kw(4, 1)),
+                    ("line", i(1)),
+                    ("column", i(1))
+                ],
                 vec![Q::List(vec![t2(
                     lit(vec![("line", i(1)), ("column", i(5))], Q::Atom("do".into())),
                     body,
@@ -1788,7 +2440,11 @@ mod tests {
     fn binary_operator_is_a_node_at_the_operator() {
         assert_eq!(
             conv("1 + 2"),
-            node("+", vec![("line", i(1)), ("column", i(3))], vec![int("1", 1, 1), int("2", 1, 5)])
+            node(
+                "+",
+                vec![("line", i(1)), ("column", i(3))],
+                vec![int("1", 1, 1), int("2", 1, 5)]
+            )
         );
     }
 
@@ -1806,19 +2462,45 @@ mod tests {
 
     #[test]
     fn unary_operator_is_a_node_at_the_operator() {
-        assert_eq!(conv("-1"), node("-", vec![("line", i(1)), ("column", i(1))], vec![int("1", 1, 2)]));
+        assert_eq!(
+            conv("-1"),
+            node(
+                "-",
+                vec![("line", i(1)), ("column", i(1))],
+                vec![int("1", 1, 2)]
+            )
+        );
     }
 
     #[test]
     fn bang_operator_applies_to_variable() {
-        assert_eq!(conv("!x"), node("!", vec![("line", i(1)), ("column", i(1))], vec![var("x", 1, 2)]));
+        assert_eq!(
+            conv("!x"),
+            node(
+                "!",
+                vec![("line", i(1)), ("column", i(1))],
+                vec![var("x", 1, 2)]
+            )
+        );
     }
 
     #[test]
     fn access_is_dot_access_get_with_closing_at_the_bracket() {
-        let entry = m(vec![("from_brackets", MetaValue::Bool(true)), ("closing", kw(1, 4)), ("line", i(1)), ("column", i(2))]);
-        let dot = Q::node(".", entry.clone(), vec![Q::Atom("Elixir.Access".into()), Q::Atom("get".into())]);
-        assert_eq!(conv("a[1]"), Q::node_form(dot, entry, vec![var("a", 1, 1), int("1", 1, 3)]));
+        let entry = m(vec![
+            ("from_brackets", MetaValue::Bool(true)),
+            ("closing", kw(1, 4)),
+            ("line", i(1)),
+            ("column", i(2)),
+        ]);
+        let dot = Q::node(
+            ".",
+            entry.clone(),
+            vec![Q::Atom("Elixir.Access".into()), Q::Atom("get".into())],
+        );
+        assert_eq!(
+            conv("a[1]"),
+            Q::node_form(dot, entry, vec![var("a", 1, 1), int("1", 1, 3)])
+        );
     }
 
     // Comments
@@ -1842,7 +2524,11 @@ mod tests {
 
     fn to_string_call(line: i64, column: i64, end_col: i64, body: Q) -> Q {
         Q::node_form(
-            Q::node(".", m(vec![("line", i(line)), ("column", i(column))]), vec![a_atom("Elixir.Kernel"), a_atom("to_string")]),
+            Q::node(
+                ".",
+                m(vec![("line", i(line)), ("column", i(column))]),
+                vec![a_atom("Elixir.Kernel"), a_atom("to_string")],
+            ),
             m(vec![
                 ("from_interpolation", MetaValue::Bool(true)),
                 ("closing", kw(line, end_col)),
@@ -1857,7 +2543,14 @@ mod tests {
         node(
             "::",
             vec![("line", i(line)), ("column", i(column))],
-            vec![call, Q::var("binary", m(vec![("line", i(line)), ("column", i(column))]), "nil")],
+            vec![
+                call,
+                Q::var(
+                    "binary",
+                    m(vec![("line", i(line)), ("column", i(column))]),
+                    "nil",
+                ),
+            ],
         )
     }
 
@@ -1902,7 +2595,16 @@ mod tests {
                 vec![("delimiter", s("\"")), ("line", i(1)), ("column", i(1))],
                 vec![
                     Q::Binary("a".into()),
-                    concat_at(1, 3, to_string_call(1, 3, 5, node("__block__", vec![("line", i(1)), ("column", i(3))], vec![]))),
+                    concat_at(
+                        1,
+                        3,
+                        to_string_call(
+                            1,
+                            3,
+                            5,
+                            node("__block__", vec![("line", i(1)), ("column", i(3))], vec![])
+                        )
+                    ),
                 ],
             )
         );
@@ -1930,7 +2632,10 @@ mod tests {
             node(
                 "<<>>",
                 vec![("delimiter", s("\"")), ("line", i(1)), ("column", i(1))],
-                vec![Q::Binary("é".into()), concat_at(1, 3, to_string_call(1, 3, 6, var("b", 1, 5)))],
+                vec![
+                    Q::Binary("é".into()),
+                    concat_at(1, 3, to_string_call(1, 3, 6, var("b", 1, 5)))
+                ],
             )
         );
     }
@@ -1947,7 +2652,10 @@ mod tests {
                     node(
                         "<<>>",
                         vec![("delimiter", s("\"")), ("line", i(2)), ("column", i(1))],
-                        vec![Q::Binary("a".into()), concat_at(2, 3, to_string_call(2, 3, 6, var("b", 2, 5)))],
+                        vec![
+                            Q::Binary("a".into()),
+                            concat_at(2, 3, to_string_call(2, 3, 6, var("b", 2, 5)))
+                        ],
                     ),
                 ],
             )
@@ -1960,14 +2668,21 @@ mod tests {
             conv("'a#{b}'"),
             node_form_list_to_charlist(
                 vec![("delimiter", s("'")), ("line", i(1)), ("column", i(1))],
-                vec![Q::List(vec![Q::Binary("a".into()), to_string_call(1, 3, 6, var("b", 1, 5))])],
+                vec![Q::List(vec![
+                    Q::Binary("a".into()),
+                    to_string_call(1, 3, 6, var("b", 1, 5))
+                ])],
             )
         );
     }
 
     fn node_form_list_to_charlist(items: Vec<(&str, MetaValue)>, args: Vec<Q>) -> Q {
         Q::node_form(
-            Q::node(".", m(vec![("line", i(1)), ("column", i(1))]), vec![a_atom("Elixir.List"), a_atom("to_charlist")]),
+            Q::node(
+                ".",
+                m(vec![("line", i(1)), ("column", i(1))]),
+                vec![a_atom("Elixir.List"), a_atom("to_charlist")],
+            ),
             m(items),
             args,
         )
@@ -1984,7 +2699,10 @@ mod tests {
                     node(
                         "<<>>",
                         vec![("line", i(1)), ("column", i(1))],
-                        vec![Q::Binary("a".into()), concat_at(1, 5, to_string_call(1, 5, 8, var("b", 1, 7)))],
+                        vec![
+                            Q::Binary("a".into()),
+                            concat_at(1, 5, to_string_call(1, 5, 8, var("b", 1, 7)))
+                        ],
                     ),
                     Q::List(vec![]),
                 ],
@@ -1997,13 +2715,24 @@ mod tests {
         assert_eq!(
             conv(":\"a#{b}\""),
             Q::node_form(
-                Q::node(".", m(vec![("line", i(1)), ("column", i(1))]), vec![a_atom("erlang"), a_atom("binary_to_atom")]),
-                m(vec![("delimiter", s("\"")), ("line", i(1)), ("column", i(1))]),
+                Q::node(
+                    ".",
+                    m(vec![("line", i(1)), ("column", i(1))]),
+                    vec![a_atom("erlang"), a_atom("binary_to_atom")]
+                ),
+                m(vec![
+                    ("delimiter", s("\"")),
+                    ("line", i(1)),
+                    ("column", i(1))
+                ]),
                 vec![
                     node(
                         "<<>>",
                         vec![("line", i(1)), ("column", i(1))],
-                        vec![Q::Binary("a".into()), concat_at(1, 4, to_string_call(1, 4, 7, var("b", 1, 6)))],
+                        vec![
+                            Q::Binary("a".into()),
+                            concat_at(1, 4, to_string_call(1, 4, 7, var("b", 1, 6)))
+                        ],
                     ),
                     a_atom("utf8"),
                 ],
@@ -2016,7 +2745,12 @@ mod tests {
         assert_eq!(
             conv("\"\"\"\n  hi\n  \"\"\""),
             lit(
-                vec![("delimiter", s("\"\"\"")), ("indentation", i(2)), ("line", i(1)), ("column", i(1))],
+                vec![
+                    ("delimiter", s("\"\"\"")),
+                    ("indentation", i(2)),
+                    ("line", i(1)),
+                    ("column", i(1))
+                ],
                 Q::Binary("hi\n".into()),
             )
         );
@@ -2028,7 +2762,12 @@ mod tests {
             conv("\"\"\"\n  a#{b}\n  \"\"\""),
             node(
                 "<<>>",
-                vec![("delimiter", s("\"\"\"")), ("indentation", i(2)), ("line", i(1)), ("column", i(1))],
+                vec![
+                    ("delimiter", s("\"\"\"")),
+                    ("indentation", i(2)),
+                    ("line", i(1)),
+                    ("column", i(1))
+                ],
                 vec![
                     Q::Binary("a".into()),
                     concat_at(2, 4, to_string_call(2, 4, 7, var("b", 2, 6))),
@@ -2043,7 +2782,12 @@ mod tests {
         assert_eq!(
             conv("\"\"\"\n    deep\n  \"\"\""),
             lit(
-                vec![("delimiter", s("\"\"\"")), ("indentation", i(2)), ("line", i(1)), ("column", i(1))],
+                vec![
+                    ("delimiter", s("\"\"\"")),
+                    ("indentation", i(2)),
+                    ("line", i(1)),
+                    ("column", i(1))
+                ],
                 Q::Binary("  deep\n".into()),
             )
         );
@@ -2064,7 +2808,10 @@ mod tests {
                     vec![
                         var("m", 1, 3),
                         Q::List(vec![t2(
-                            lit(vec![("format", a("keyword")), ("line", i(1)), ("column", i(7))], Q::Atom("a".into())),
+                            lit(
+                                vec![("format", a("keyword")), ("line", i(1)), ("column", i(7))],
+                                Q::Atom("a".into())
+                            ),
                             int("1", 1, 10),
                         )]),
                     ],
@@ -2087,11 +2834,22 @@ mod tests {
                         var("m", 1, 3),
                         Q::List(vec![
                             t2(
-                                Q::var("a", m(vec![("assoc", kw(1, 9)), ("line", i(1)), ("column", i(7))]), "nil"),
+                                Q::var(
+                                    "a",
+                                    m(vec![("assoc", kw(1, 9)), ("line", i(1)), ("column", i(7))]),
+                                    "nil"
+                                ),
                                 int("1", 1, 12),
                             ),
                             t2(
-                                lit(vec![("format", a("keyword")), ("line", i(1)), ("column", i(15))], Q::Atom("b".into())),
+                                lit(
+                                    vec![
+                                        ("format", a("keyword")),
+                                        ("line", i(1)),
+                                        ("column", i(15))
+                                    ],
+                                    Q::Atom("b".into())
+                                ),
                                 int("2", 1, 18),
                             ),
                         ]),
@@ -2110,7 +2868,12 @@ mod tests {
                 vec![("closing", kw(1, 11)), ("line", i(1)), ("column", i(1))],
                 vec![t2(
                     lit(
-                        vec![("assoc", kw(1, 7)), ("delimiter", s("\"")), ("line", i(1)), ("column", i(3))],
+                        vec![
+                            ("assoc", kw(1, 7)),
+                            ("delimiter", s("\"")),
+                            ("line", i(1)),
+                            ("column", i(3))
+                        ],
                         Q::Binary("a".into()),
                     ),
                     int("1", 1, 10),
@@ -2128,11 +2891,27 @@ mod tests {
                 vec![("closing", kw(1, 17)), ("line", i(1)), ("column", i(1))],
                 vec![
                     t2(
-                        lit(vec![("assoc", kw(1, 5)), ("token", s("1")), ("line", i(1)), ("column", i(3))], Q::Integer("1".into())),
+                        lit(
+                            vec![
+                                ("assoc", kw(1, 5)),
+                                ("token", s("1")),
+                                ("line", i(1)),
+                                ("column", i(3))
+                            ],
+                            Q::Integer("1".into())
+                        ),
                         int("2", 1, 8),
                     ),
                     t2(
-                        lit(vec![("assoc", kw(1, 13)), ("token", s("3")), ("line", i(1)), ("column", i(11))], Q::Integer("3".into())),
+                        lit(
+                            vec![
+                                ("assoc", kw(1, 13)),
+                                ("token", s("3")),
+                                ("line", i(1)),
+                                ("column", i(11))
+                            ],
+                            Q::Integer("3".into())
+                        ),
                         int("4", 1, 16),
                     ),
                 ],
@@ -2148,7 +2927,11 @@ mod tests {
                 "%",
                 vec![("line", i(1)), ("column", i(1))],
                 vec![
-                    node("__aliases__", vec![("last", kw(1, 2)), ("line", i(1)), ("column", i(2))], vec![a_atom("Foo")]),
+                    node(
+                        "__aliases__",
+                        vec![("last", kw(1, 2)), ("line", i(1)), ("column", i(2))],
+                        vec![a_atom("Foo")]
+                    ),
                     node(
                         "%{}",
                         vec![("closing", kw(1, 14)), ("line", i(1)), ("column", i(5))],
@@ -2158,7 +2941,14 @@ mod tests {
                             vec![
                                 var("m", 1, 6),
                                 Q::List(vec![t2(
-                                    lit(vec![("format", a("keyword")), ("line", i(1)), ("column", i(10))], Q::Atom("a".into())),
+                                    lit(
+                                        vec![
+                                            ("format", a("keyword")),
+                                            ("line", i(1)),
+                                            ("column", i(10))
+                                        ],
+                                        Q::Atom("a".into())
+                                    ),
                                     int("1", 1, 13),
                                 )]),
                             ],
@@ -2180,7 +2970,18 @@ mod tests {
                 vec![("closing", kw(1, 13)), ("line", i(1)), ("column", i(1))],
                 vec![node(
                     "->",
-                    vec![("parens", MetaValue::Kw(m(vec![("closing", kw(1, 6)), ("line", i(1)), ("column", i(4))]))), ("line", i(1)), ("column", i(8))],
+                    vec![
+                        (
+                            "parens",
+                            MetaValue::Kw(m(vec![
+                                ("closing", kw(1, 6)),
+                                ("line", i(1)),
+                                ("column", i(4))
+                            ]))
+                        ),
+                        ("line", i(1)),
+                        ("column", i(8))
+                    ],
                     vec![Q::List(vec![var("a", 1, 5)]), var("a", 1, 11)],
                 )],
             )
@@ -2196,8 +2997,22 @@ mod tests {
                 vec![("closing", kw(1, 16)), ("line", i(1)), ("column", i(1))],
                 vec![node(
                     "->",
-                    vec![("parens", MetaValue::Kw(m(vec![("closing", kw(1, 9)), ("line", i(1)), ("column", i(4))]))), ("line", i(1)), ("column", i(11))],
-                    vec![Q::List(vec![var("a", 1, 5), var("b", 1, 8)]), var("a", 1, 14)],
+                    vec![
+                        (
+                            "parens",
+                            MetaValue::Kw(m(vec![
+                                ("closing", kw(1, 9)),
+                                ("line", i(1)),
+                                ("column", i(4))
+                            ]))
+                        ),
+                        ("line", i(1)),
+                        ("column", i(11))
+                    ],
+                    vec![
+                        Q::List(vec![var("a", 1, 5), var("b", 1, 8)]),
+                        var("a", 1, 14)
+                    ],
                 )],
             )
         );
@@ -2212,9 +3027,24 @@ mod tests {
                 vec![("closing", kw(1, 20)), ("line", i(1)), ("column", i(1))],
                 vec![node(
                     "->",
-                    vec![("parens", MetaValue::Kw(m(vec![("closing", kw(1, 6)), ("line", i(1)), ("column", i(4))]))), ("line", i(1)), ("column", i(15))],
                     vec![
-                        Q::List(vec![node("when", vec![("line", i(1)), ("column", i(8))], vec![var("a", 1, 5), var("a", 1, 13)])]),
+                        (
+                            "parens",
+                            MetaValue::Kw(m(vec![
+                                ("closing", kw(1, 6)),
+                                ("line", i(1)),
+                                ("column", i(4))
+                            ]))
+                        ),
+                        ("line", i(1)),
+                        ("column", i(15))
+                    ],
+                    vec![
+                        Q::List(vec![node(
+                            "when",
+                            vec![("line", i(1)), ("column", i(8))],
+                            vec![var("a", 1, 5), var("a", 1, 13)]
+                        )]),
                         int("1", 1, 18),
                     ],
                 )],
@@ -2236,7 +3066,14 @@ mod tests {
                         Q::List(vec![var("a", 1, 4)]),
                         lit(
                             vec![
-                                ("end_of_expression", MetaValue::Kw(m(vec![("newlines", i(1)), ("line", i(2)), ("column", i(4))]))),
+                                (
+                                    "end_of_expression",
+                                    MetaValue::Kw(m(vec![
+                                        ("newlines", i(1)),
+                                        ("line", i(2)),
+                                        ("column", i(4))
+                                    ]))
+                                ),
                                 ("token", s("1")),
                                 ("line", i(2)),
                                 ("column", i(3)),
@@ -2257,22 +3094,42 @@ mod tests {
                 var("x", 1, 1),
                 vec![("closing", kw(1, 8)), ("line", i(1)), ("column", i(2))],
                 vec![
-                    node("__aliases__", vec![("last", kw(1, 4)), ("line", i(1)), ("column", i(4))], vec![a_atom("A")]),
-                    node("__aliases__", vec![("last", kw(1, 7)), ("line", i(1)), ("column", i(7))], vec![a_atom("B")]),
+                    node(
+                        "__aliases__",
+                        vec![("last", kw(1, 4)), ("line", i(1)), ("column", i(4))],
+                        vec![a_atom("A")]
+                    ),
+                    node(
+                        "__aliases__",
+                        vec![("last", kw(1, 7)), ("line", i(1)), ("column", i(7))],
+                        vec![a_atom("B")]
+                    ),
                 ],
             )
         );
     }
 
     fn node_form_container(target: Q, items: Vec<(&str, MetaValue)>, args: Vec<Q>) -> Q {
-        Q::node_form(Q::node(".", m(vec![("line", i(1)), ("column", i(2))]), vec![target, a_atom("{}")]), m(items), args)
+        Q::node_form(
+            Q::node(
+                ".",
+                m(vec![("line", i(1)), ("column", i(2))]),
+                vec![target, a_atom("{}")],
+            ),
+            m(items),
+            args,
+        )
     }
 
     #[test]
     fn empty_remote_container_has_no_arguments() {
         assert_eq!(
             conv("x.{}"),
-            node_form_container(var("x", 1, 1), vec![("closing", kw(1, 4)), ("line", i(1)), ("column", i(2))], vec![])
+            node_form_container(
+                var("x", 1, 1),
+                vec![("closing", kw(1, 4)), ("line", i(1)), ("column", i(2))],
+                vec![]
+            )
         );
     }
 
@@ -2282,8 +3139,17 @@ mod tests {
             conv("x.{\nA}"),
             node_form_container(
                 var("x", 1, 1),
-                vec![("newlines", i(1)), ("closing", kw(2, 2)), ("line", i(1)), ("column", i(2))],
-                vec![node("__aliases__", vec![("last", kw(2, 1)), ("line", i(2)), ("column", i(1))], vec![a_atom("A")])],
+                vec![
+                    ("newlines", i(1)),
+                    ("closing", kw(2, 2)),
+                    ("line", i(1)),
+                    ("column", i(2))
+                ],
+                vec![node(
+                    "__aliases__",
+                    vec![("last", kw(2, 1)), ("line", i(2)), ("column", i(1))],
+                    vec![a_atom("A")]
+                )],
             )
         );
     }
@@ -2303,7 +3169,12 @@ mod tests {
         assert_eq!(
             conv("[\n1]"),
             lit(
-                vec![("newlines", i(1)), ("closing", kw(2, 2)), ("line", i(1)), ("column", i(1))],
+                vec![
+                    ("newlines", i(1)),
+                    ("closing", kw(2, 2)),
+                    ("line", i(1)),
+                    ("column", i(1))
+                ],
                 Q::List(vec![int("1", 2, 1)]),
             )
         );
@@ -2313,7 +3184,16 @@ mod tests {
     fn call_parens_newline_after_open_is_recorded() {
         assert_eq!(
             conv("foo(\n1)"),
-            node("foo", vec![("newlines", i(1)), ("closing", kw(2, 2)), ("line", i(1)), ("column", i(1))], vec![int("1", 2, 1)])
+            node(
+                "foo",
+                vec![
+                    ("newlines", i(1)),
+                    ("closing", kw(2, 2)),
+                    ("line", i(1)),
+                    ("column", i(1))
+                ],
+                vec![int("1", 2, 1)]
+            )
         );
     }
 
@@ -2322,7 +3202,12 @@ mod tests {
         assert_eq!(
             conv("{\n1, 2}"),
             lit(
-                vec![("newlines", i(1)), ("closing", kw(2, 5)), ("line", i(1)), ("column", i(1))],
+                vec![
+                    ("newlines", i(1)),
+                    ("closing", kw(2, 5)),
+                    ("line", i(1)),
+                    ("column", i(1))
+                ],
                 t2(int("1", 2, 1), int("2", 2, 4)),
             )
         );
@@ -2336,12 +3221,24 @@ mod tests {
                 "%",
                 vec![("line", i(1)), ("column", i(1))],
                 vec![
-                    node("__aliases__", vec![("last", kw(1, 2)), ("line", i(1)), ("column", i(2))], vec![a_atom("Foo")]),
+                    node(
+                        "__aliases__",
+                        vec![("last", kw(1, 2)), ("line", i(1)), ("column", i(2))],
+                        vec![a_atom("Foo")]
+                    ),
                     node(
                         "%{}",
-                        vec![("newlines", i(1)), ("closing", kw(2, 5)), ("line", i(1)), ("column", i(5))],
+                        vec![
+                            ("newlines", i(1)),
+                            ("closing", kw(2, 5)),
+                            ("line", i(1)),
+                            ("column", i(5))
+                        ],
                         vec![t2(
-                            lit(vec![("format", a("keyword")), ("line", i(2)), ("column", i(1))], Q::Atom("a".into())),
+                            lit(
+                                vec![("format", a("keyword")), ("line", i(2)), ("column", i(1))],
+                                Q::Atom("a".into())
+                            ),
                             int("1", 2, 4),
                         )],
                     ),
@@ -2355,19 +3252,28 @@ mod tests {
     /// The quoted form of `src` with its comments attached.
     fn attached(src: &str) -> Q {
         let (ast, comments) = parse(src).unwrap_or_else(|e| panic!("{src:?}: {e}"));
-        attach_comments(to_quoted(&ast).unwrap_or_else(|e| panic!("{src:?}: {e}")), comments)
+        attach_comments(
+            to_quoted(&ast).unwrap_or_else(|e| panic!("{src:?}: {e}")),
+            comments,
+        )
     }
 
     fn comment_texts(q: &Q, key: &str) -> Vec<String> {
         match q {
-            Q::Node { meta, .. } => meta.comments(key).map(|cs| cs.iter().map(|c| c.text.clone()).collect()).unwrap_or_default(),
+            Q::Node { meta, .. } => meta
+                .comments(key)
+                .map(|cs| cs.iter().map(|c| c.text.clone()).collect())
+                .unwrap_or_default(),
             _ => Vec::new(),
         }
     }
 
     fn nth_block_arg(q: &Q, n: usize) -> &Q {
         match q {
-            Q::Node { args: Args::List(items), .. } => &items[n],
+            Q::Node {
+                args: Args::List(items),
+                ..
+            } => &items[n],
             other => panic!("expected a node, got {other:?}"),
         }
     }
@@ -2381,34 +3287,52 @@ mod tests {
 
     #[test]
     fn comment_above_expression_is_its_leading_comment() {
-        assert_eq!(comment_texts(&attached("# c\nfoo()\n"), "leading_comments"), vec!["# c".to_string()]);
+        assert_eq!(
+            comment_texts(&attached("# c\nfoo()\n"), "leading_comments"),
+            vec!["# c".to_string()]
+        );
     }
 
     #[test]
     fn comment_on_the_same_line_as_expression_is_leading() {
-        assert_eq!(comment_texts(&attached("foo() # c\n"), "leading_comments"), vec!["# c".to_string()]);
+        assert_eq!(
+            comment_texts(&attached("foo() # c\n"), "leading_comments"),
+            vec!["# c".to_string()]
+        );
     }
 
     #[test]
     fn comment_below_last_expression_is_its_trailing_comment() {
-        assert_eq!(comment_texts(&attached("a\n# c\n"), "trailing_comments"), vec!["# c".to_string()]);
+        assert_eq!(
+            comment_texts(&attached("a\n# c\n"), "trailing_comments"),
+            vec!["# c".to_string()]
+        );
     }
 
     #[test]
     fn comment_between_block_expressions_leads_the_following_one() {
         let q = attached("foo()\n# c\nbar()\n");
-        assert_eq!(comment_texts(nth_block_arg(&q, 1), "leading_comments"), vec!["# c".to_string()]);
+        assert_eq!(
+            comment_texts(nth_block_arg(&q, 1), "leading_comments"),
+            vec!["# c".to_string()]
+        );
         assert!(comment_texts(nth_block_arg(&q, 0), "leading_comments").is_empty());
     }
 
     #[test]
     fn comment_above_literal_leads_its_block_wrapper() {
-        assert_eq!(comment_texts(&attached("# c\n1\n"), "leading_comments"), vec!["# c".to_string()]);
+        assert_eq!(
+            comment_texts(&attached("# c\n1\n"), "leading_comments"),
+            vec!["# c".to_string()]
+        );
     }
 
     #[test]
     fn comment_after_literal_is_trailing_of_its_block_wrapper() {
-        assert_eq!(comment_texts(&attached("1\n# c\n"), "trailing_comments"), vec!["# c".to_string()]);
+        assert_eq!(
+            comment_texts(&attached("1\n# c\n"), "trailing_comments"),
+            vec!["# c".to_string()]
+        );
     }
 
     #[test]
@@ -2418,7 +3342,9 @@ mod tests {
         let attached = attach_comments(quoted, comments);
         match &attached {
             Q::Node { meta, .. } => {
-                let c = &meta.comments("trailing_comments").expect("trailing comments")[0];
+                let c = &meta
+                    .comments("trailing_comments")
+                    .expect("trailing comments")[0];
                 assert_eq!(c.previous_eol_count, 2);
             }
             other => panic!("{other:?}"),
@@ -2430,7 +3356,12 @@ mod tests {
         assert_eq!(
             conv("'''\n  hi\n  '''"),
             lit(
-                vec![("delimiter", s("'''")), ("indentation", i(2)), ("line", i(1)), ("column", i(1))],
+                vec![
+                    ("delimiter", s("'''")),
+                    ("indentation", i(2)),
+                    ("line", i(1)),
+                    ("column", i(1))
+                ],
                 Q::Charlist("hi\n".into()),
             )
         );
@@ -2444,13 +3375,25 @@ mod tests {
                 vec![("closing", kw(1, 12)), ("line", i(1)), ("column", i(1))],
                 Q::List(vec![t2(
                     Q::node_form(
-                        Q::node(".", m(vec![("line", i(1)), ("column", i(2))]), vec![a_atom("erlang"), a_atom("binary_to_atom")]),
-                        m(vec![("delimiter", s("\"")), ("format", a("keyword")), ("line", i(1)), ("column", i(2))]),
+                        Q::node(
+                            ".",
+                            m(vec![("line", i(1)), ("column", i(2))]),
+                            vec![a_atom("erlang"), a_atom("binary_to_atom")]
+                        ),
+                        m(vec![
+                            ("delimiter", s("\"")),
+                            ("format", a("keyword")),
+                            ("line", i(1)),
+                            ("column", i(2))
+                        ]),
                         vec![
                             node(
                                 "<<>>",
                                 vec![("line", i(1)), ("column", i(2))],
-                                vec![Q::Binary("a".into()), concat_at(1, 4, to_string_call(1, 4, 7, var("b", 1, 6)))],
+                                vec![
+                                    Q::Binary("a".into()),
+                                    concat_at(1, 4, to_string_call(1, 4, 7, var("b", 1, 6)))
+                                ],
                             ),
                             a_atom("utf8"),
                         ],
@@ -2479,7 +3422,14 @@ mod tests {
 
     #[test]
     fn capture_of_integer_keeps_bare_integer() {
-        assert_eq!(conv("&1"), node("&", vec![("line", i(1)), ("column", i(1))], vec![Q::Integer("1".into())]));
+        assert_eq!(
+            conv("&1"),
+            node(
+                "&",
+                vec![("line", i(1)), ("column", i(1))],
+                vec![Q::Integer("1".into())]
+            )
+        );
     }
 
     #[test]
@@ -2492,12 +3442,23 @@ mod tests {
                 vec![node(
                     "+",
                     vec![
-                        ("parens", MetaValue::Kw(m(vec![("closing", kw(1, 9)), ("line", i(1)), ("column", i(2))]))),
+                        (
+                            "parens",
+                            MetaValue::Kw(m(vec![
+                                ("closing", kw(1, 9)),
+                                ("line", i(1)),
+                                ("column", i(2))
+                            ]))
+                        ),
                         ("line", i(1)),
                         ("column", i(6)),
                     ],
                     vec![
-                        node("&", vec![("line", i(1)), ("column", i(3))], vec![Q::Integer("1".into())]),
+                        node(
+                            "&",
+                            vec![("line", i(1)), ("column", i(3))],
+                            vec![Q::Integer("1".into())]
+                        ),
                         int("1", 1, 8),
                     ],
                 )],
@@ -2513,8 +3474,15 @@ mod tests {
                 "%{}",
                 vec![("closing", kw(1, 14)), ("line", i(1)), ("column", i(1))],
                 vec![t2(
-                    lit(vec![("assoc", kw(1, 6)), ("line", i(1)), ("column", i(3))], Q::Atom("a".into())),
-                    node("|", vec![("line", i(1)), ("column", i(11))], vec![var("b", 1, 9), var("c", 1, 13)]),
+                    lit(
+                        vec![("assoc", kw(1, 6)), ("line", i(1)), ("column", i(3))],
+                        Q::Atom("a".into())
+                    ),
+                    node(
+                        "|",
+                        vec![("line", i(1)), ("column", i(11))],
+                        vec![var("b", 1, 9), var("c", 1, 13)]
+                    ),
                 )],
             )
         );

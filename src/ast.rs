@@ -74,7 +74,11 @@ pub enum StrPart {
     Text(String),
     /// `#{expr}`. `begin` is the position of the `#`, `end` the position of the `}`.
     /// `exprs` is empty for `#{}`, and holds every expression of the interpolation otherwise.
-    Interpolation { begin: Pos, end: Pos, exprs: Vec<Ast> },
+    Interpolation {
+        begin: Pos,
+        end: Pos,
+        exprs: Vec<Ast>,
+    },
 }
 
 /// The formatter-facing AST. Literal nodes that Elixir wraps in `{:__block__, meta, [literal]}`
@@ -82,44 +86,118 @@ pub enum StrPart {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Ast {
     /// Identifier, or an operator used as a bare name (`&+/2`, `..`).
-    Var { meta: Meta, name: String },
+    Var {
+        meta: Meta,
+        name: String,
+    },
     /// `Foo` or `Foo.Bar`, with one entry per segment.
-    Alias { meta: Meta, segments: Vec<String> },
-    Integer { meta: Meta },
-    Float { meta: Meta },
-    Char { meta: Meta },
+    Alias {
+        meta: Meta,
+        segments: Vec<String>,
+    },
+    Integer {
+        meta: Meta,
+    },
+    Float {
+        meta: Meta,
+    },
+    Char {
+        meta: Meta,
+    },
     /// `:foo`, `:+`, and keyword keys (`foo:`, with `format: Keyword`).
-    Atom { meta: Meta },
-    Bool { meta: Meta, value: bool },
-    Nil { meta: Meta },
+    Atom {
+        meta: Meta,
+    },
+    Bool {
+        meta: Meta,
+        value: bool,
+    },
+    Nil {
+        meta: Meta,
+    },
     /// `"..."` and heredocs; `meta.delimiter` is the quote, `meta.indentation` set for heredocs.
-    Str { meta: Meta, parts: Vec<StrPart> },
+    Str {
+        meta: Meta,
+        parts: Vec<StrPart>,
+    },
     /// `:"..."` and keyword keys written `"foo":`.
-    QuotedAtom { meta: Meta, parts: Vec<StrPart> },
+    QuotedAtom {
+        meta: Meta,
+        parts: Vec<StrPart>,
+    },
     /// `'...'` and `'''...'''`.
-    Charlist { meta: Meta, parts: Vec<StrPart> },
+    Charlist {
+        meta: Meta,
+        parts: Vec<StrPart>,
+    },
     /// `~name<delim>...<delim>modifiers`. `name` is the sigil letters without `sigil_`.
-    Sigil { meta: Meta, name: String, parts: Vec<StrPart>, modifiers: String },
+    Sigil {
+        meta: Meta,
+        name: String,
+        parts: Vec<StrPart>,
+        modifiers: String,
+    },
     /// `[...]`, or an unbracketed keyword list (`format: Keyword`, no `closing`).
-    List { meta: Meta, items: Vec<Ast> },
-    Tuple { meta: Meta, items: Vec<Ast> },
-    Bitstring { meta: Meta, items: Vec<Ast> },
+    List {
+        meta: Meta,
+        items: Vec<Ast>,
+    },
+    Tuple {
+        meta: Meta,
+        items: Vec<Ast>,
+    },
+    Bitstring {
+        meta: Meta,
+        items: Vec<Ast>,
+    },
     /// `%{...}` (`name` is `None`) and `%Name{...}`.
-    Map { meta: Meta, name: Option<Box<Ast>>, items: Vec<Ast> },
+    Map {
+        meta: Meta,
+        name: Option<Box<Ast>>,
+        items: Vec<Ast>,
+    },
     /// A keyword pair `key: value`, or a `key => value` association in a map.
-    Pair { meta: Meta, key: Box<Ast>, value: Box<Ast> },
+    Pair {
+        meta: Meta,
+        key: Box<Ast>,
+        value: Box<Ast>,
+    },
     /// `(a; b)` or `(clauses)`.
-    Block { meta: Meta, body: Body },
+    Block {
+        meta: Meta,
+        body: Body,
+    },
     /// Calls with or without parens, optionally with a `do ... end` block.
-    Call { meta: Meta, callee: Callee, args: Vec<Ast>, do_block: Option<DoBlock> },
+    Call {
+        meta: Meta,
+        callee: Callee,
+        args: Vec<Ast>,
+        do_block: Option<DoBlock>,
+    },
     /// Binary operator; `meta.pos` is the operator position. Includes `|>`, `..`, `//`, `when`, `::`, `|`, `\\`.
-    Binary { meta: Meta, op: String, left: Box<Ast>, right: Box<Ast> },
+    Binary {
+        meta: Meta,
+        op: String,
+        left: Box<Ast>,
+        right: Box<Ast>,
+    },
     /// Unary operator including `&`, `@`, `!`, `not`, `^`, and capture `&1`.
-    Unary { meta: Meta, op: String, operand: Box<Ast> },
+    Unary {
+        meta: Meta,
+        op: String,
+        operand: Box<Ast>,
+    },
     /// `target[key]`.
-    Access { meta: Meta, target: Box<Ast>, key: Box<Ast> },
+    Access {
+        meta: Meta,
+        target: Box<Ast>,
+        key: Box<Ast>,
+    },
     /// `fn ... end`.
-    Fn { meta: Meta, clauses: Vec<Clause> },
+    Fn {
+        meta: Meta,
+        clauses: Vec<Clause>,
+    },
 }
 
 /// What a call is invoked on.
@@ -128,7 +206,11 @@ pub enum Callee {
     /// `foo(...)`.
     Local(String),
     /// `Mod.fun(...)`, `mod.fun`, `Mod."quoted"(...)`. `name` is a `Var`, `Str` or `Charlist`.
-    Remote { target: Box<Ast>, dot: Pos, name: Box<Ast> },
+    Remote {
+        target: Box<Ast>,
+        dot: Pos,
+        name: Box<Ast>,
+    },
     /// `f.(...)`.
     Anonymous { target: Box<Ast>, dot: Pos },
     /// Calling the result of another call, as in `f(1)(2)`.
@@ -283,11 +365,15 @@ fn parse_tree(src: &str) -> Result<Tree, String> {
     parser
         .set_language(&tree_sitter_elixir::LANGUAGE.into())
         .map_err(|e| e.to_string())?;
-    parser.parse(src, None).ok_or_else(|| "parse failed".to_string())
+    parser
+        .parse(src, None)
+        .ok_or_else(|| "parse failed".to_string())
 }
 
 fn syntax_error(conv: &Conv, root: Node) -> String {
-    let at = first_error(root).map(|n| conv.pos(n.start_byte())).unwrap_or_default();
+    let at = first_error(root)
+        .map(|n| conv.pos(n.start_byte()))
+        .unwrap_or_default();
     format!("syntax error at {}:{}", at.line, at.column)
 }
 
@@ -303,10 +389,22 @@ fn build(src: &str, swaps: Swaps, root: Node) -> Result<(Ast, Vec<Comment>), Str
 /// binds the capture over the whole right-hand chain, so the capture is moved over the chain.
 fn capture_of(meta: Meta, operand: Ast) -> Ast {
     match operand {
-        Ast::Binary { meta: bm, op, left, right } if is_looser_than_capture(&op) => {
-            Ast::Binary { meta: bm, op, left: Box::new(capture_of(meta, *left)), right }
-        }
-        other => Ast::Unary { meta, op: "&".to_string(), operand: Box::new(other) },
+        Ast::Binary {
+            meta: bm,
+            op,
+            left,
+            right,
+        } if is_looser_than_capture(&op) => Ast::Binary {
+            meta: bm,
+            op,
+            left: Box::new(capture_of(meta, *left)),
+            right,
+        },
+        other => Ast::Unary {
+            meta,
+            op: "&".to_string(),
+            operand: Box::new(other),
+        },
     }
 }
 
@@ -317,12 +415,37 @@ fn is_looser_than_capture(op: &str) -> bool {
 /// `\\` is left-associative: a right operand that is itself a `\\` chain is read as the left one.
 fn left_assoc(ast: Ast) -> Ast {
     match ast {
-        Ast::Binary { meta, op, left, right } if op == "\\\\" => match *right {
-            Ast::Binary { meta: inner_meta, op: inner_op, left: inner_left, right: inner_right } if inner_op == op => {
-                let head = Ast::Binary { meta, op: op.clone(), left, right: inner_left };
-                left_assoc(Ast::Binary { meta: inner_meta, op: inner_op, left: Box::new(head), right: inner_right })
+        Ast::Binary {
+            meta,
+            op,
+            left,
+            right,
+        } if op == "\\\\" => match *right {
+            Ast::Binary {
+                meta: inner_meta,
+                op: inner_op,
+                left: inner_left,
+                right: inner_right,
+            } if inner_op == op => {
+                let head = Ast::Binary {
+                    meta,
+                    op: op.clone(),
+                    left,
+                    right: inner_left,
+                };
+                left_assoc(Ast::Binary {
+                    meta: inner_meta,
+                    op: inner_op,
+                    left: Box::new(head),
+                    right: inner_right,
+                })
             }
-            other => Ast::Binary { meta, op, left, right: Box::new(other) },
+            other => Ast::Binary {
+                meta,
+                op,
+                left,
+                right: Box::new(other),
+            },
         },
         other => other,
     }
@@ -333,7 +456,9 @@ fn left_assoc(ast: Ast) -> Ast {
 fn is_capture(ast: &Ast) -> bool {
     match ast {
         Ast::Unary { meta, op, operand } if op == "&" => match operand.as_ref() {
-            Ast::Integer { meta: int } => int.pos.line != meta.pos.line || int.pos.column != meta.pos.column + 1,
+            Ast::Integer { meta: int } => {
+                int.pos.line != meta.pos.line || int.pos.column != meta.pos.column + 1
+            }
             _ => true,
         },
         _ => false,
@@ -342,8 +467,14 @@ fn is_capture(ast: &Ast) -> bool {
 
 /// Moves `wrap` inside a capture: `&(operand)` becomes `&(wrap(operand))`.
 fn capture_over(capture: Ast, wrap: impl FnOnce(Ast) -> Ast) -> Ast {
-    let Ast::Unary { meta, op, operand } = capture else { unreachable!("checked by is_capture") };
-    Ast::Unary { meta, op, operand: Box::new(wrap(*operand)) }
+    let Ast::Unary { meta, op, operand } = capture else {
+        unreachable!("checked by is_capture")
+    };
+    Ast::Unary {
+        meta,
+        op,
+        operand: Box::new(wrap(*operand)),
+    }
 }
 
 /// Elixir's `&` is a unary operator at precedence 90, so its operand runs over every operator
@@ -352,33 +483,74 @@ fn capture_over(capture: Ast, wrap: impl FnOnce(Ast) -> Ast) -> Ast {
 /// operators above it, bottom-up, until it is at the root of the chain.
 fn pull_up_capture(ast: Ast) -> Ast {
     match ast {
-        Ast::Binary { meta, op, left, right } if augmented_binary_op(&op).is_some_and(|(_, p)| p > 90) => {
+        Ast::Binary {
+            meta,
+            op,
+            left,
+            right,
+        } if augmented_binary_op(&op).is_some_and(|(_, p)| p > 90) => {
             let left = pull_up_capture(*left);
             if is_capture(&left) {
-                capture_over(left, |operand| Ast::Binary { meta, op, left: Box::new(operand), right })
+                capture_over(left, |operand| Ast::Binary {
+                    meta,
+                    op,
+                    left: Box::new(operand),
+                    right,
+                })
             } else {
-                Ast::Binary { meta, op, left: Box::new(left), right }
+                Ast::Binary {
+                    meta,
+                    op,
+                    left: Box::new(left),
+                    right,
+                }
             }
         }
         Ast::Access { meta, target, key } => {
             let target = pull_up_capture(*target);
             if is_capture(&target) {
-                capture_over(target, |operand| Ast::Access { meta, target: Box::new(operand), key })
+                capture_over(target, |operand| Ast::Access {
+                    meta,
+                    target: Box::new(operand),
+                    key,
+                })
             } else {
-                Ast::Access { meta, target: Box::new(target), key }
+                Ast::Access {
+                    meta,
+                    target: Box::new(target),
+                    key,
+                }
             }
         }
-        Ast::Call { meta, callee: Callee::Remote { target, dot, name }, args, do_block } => {
+        Ast::Call {
+            meta,
+            callee: Callee::Remote { target, dot, name },
+            args,
+            do_block,
+        } => {
             let target = pull_up_capture(*target);
             if is_capture(&target) {
                 capture_over(target, |operand| Ast::Call {
                     meta,
-                    callee: Callee::Remote { target: Box::new(operand), dot, name },
+                    callee: Callee::Remote {
+                        target: Box::new(operand),
+                        dot,
+                        name,
+                    },
                     args,
                     do_block,
                 })
             } else {
-                Ast::Call { meta, callee: Callee::Remote { target: Box::new(target), dot, name }, args, do_block }
+                Ast::Call {
+                    meta,
+                    callee: Callee::Remote {
+                        target: Box::new(target),
+                        dot,
+                        name,
+                    },
+                    args,
+                    do_block,
+                }
             }
         }
         other => other,
@@ -393,7 +565,9 @@ fn children<'t>(n: Node<'t>) -> Vec<Node<'t>> {
 /// Named children, without comments.
 fn content<'t>(n: Node<'t>) -> Vec<Node<'t>> {
     let mut cursor = n.walk();
-    n.named_children(&mut cursor).filter(|c| c.kind() != "comment").collect()
+    n.named_children(&mut cursor)
+        .filter(|c| c.kind() != "comment")
+        .collect()
 }
 
 fn field<'t>(n: Node<'t>, name: &str) -> Result<Node<'t>, String> {
@@ -424,19 +598,25 @@ fn collect_comments<'t>(n: Node<'t>, out: &mut Vec<Node<'t>>) {
 
 /// A `key => value` node, as it is written in a map.
 fn is_assoc(n: Node, conv: &Conv) -> bool {
-    n.child_by_field_name("operator").is_some_and(|op| conv.text(op) == "=>")
+    n.child_by_field_name("operator")
+        .is_some_and(|op| conv.text(op) == "=>")
 }
 
 /// An operator node whose left operand is a `key => value` pair.
 fn is_assoc_left(n: Node, conv: &Conv) -> bool {
-    n.child_by_field_name("left").is_some_and(|left| left.kind() == "binary_operator" && is_assoc(left, conv))
+    n.child_by_field_name("left")
+        .is_some_and(|left| left.kind() == "binary_operator" && is_assoc(left, conv))
 }
 
 /// Identifiers and unquoted atoms are NFKC-normalised by the tokenizer, so the formatter prints
 /// the normalised name (`µs` becomes `μs`).
 fn normalize_identifier(text: &str) -> String {
     use unicode_normalization::UnicodeNormalization;
-    if text.is_ascii() { text.to_string() } else { text.nfkc().collect() }
+    if text.is_ascii() {
+        text.to_string()
+    } else {
+        text.nfkc().collect()
+    }
 }
 
 fn with_token(mut meta: Meta, text: &str) -> Meta {
@@ -461,7 +641,10 @@ impl HeredocLines {
         if self.opening {
             self.opening = false;
             // The rest of the line that opens the heredoc is blank, spaces and tabs included.
-            if let Some(end) = text.find('\n').filter(|end| text[..*end].trim_matches([' ', '\t', '\r']).is_empty()) {
+            if let Some(end) = text
+                .find('\n')
+                .filter(|end| text[..*end].trim_matches([' ', '\t', '\r']).is_empty())
+            {
                 text = &text[end + 1..];
             }
         }
@@ -504,7 +687,11 @@ impl<'a> Conv<'a> {
     fn new(src: &'a str, swaps: Swaps) -> Self {
         let mut line_starts = vec![0];
         line_starts.extend(src.match_indices('\n').map(|(i, _)| i + 1));
-        Conv { src, line_starts, swaps }
+        Conv {
+            src,
+            line_starts,
+            swaps,
+        }
     }
 
     /// The original text of a span `recover` rewrote at `byte`, if it rewrote one there.
@@ -535,12 +722,19 @@ impl<'a> Conv<'a> {
         };
         // Elixir counts columns in grapheme clusters, so `"✂️"` is one column wide.
         let prefix = &self.src[self.line_starts[line]..byte];
-        let column = unicode_segmentation::UnicodeSegmentation::graphemes(prefix, true).count() as u32 + 1;
-        Pos { line: line as u32 + 1, column }
+        let column =
+            unicode_segmentation::UnicodeSegmentation::graphemes(prefix, true).count() as u32 + 1;
+        Pos {
+            line: line as u32 + 1,
+            column,
+        }
     }
 
     fn meta(&self, n: Node) -> Meta {
-        Meta { pos: self.pos(n.start_byte()), ..Meta::default() }
+        Meta {
+            pos: self.pos(n.start_byte()),
+            ..Meta::default()
+        }
     }
 
     /// Position of a closing delimiter of `width` bytes that ends the node.
@@ -600,7 +794,11 @@ impl<'a> Conv<'a> {
             }
             i -= 1;
         }
-        if newlines > 0 { newlines } else { 1 }
+        if newlines > 0 {
+            newlines
+        } else {
+            1
+        }
     }
 
     /// `next_eol_count`: newlines directly after a comment.
@@ -646,13 +844,19 @@ impl<'a> Conv<'a> {
         if nodes.len() == 1 {
             let mut ast = self.expr(nodes[0])?;
             if let Some((newlines, at)) = self.terminator_after(nodes[0].end_byte()) {
-                ast.meta_mut().end_of_expression = Some(EndOfExpression { newlines, pos: self.pos(at) });
+                ast.meta_mut().end_of_expression = Some(EndOfExpression {
+                    newlines,
+                    pos: self.pos(at),
+                });
             }
             return Ok(ast);
         }
         let body = self.exprs(&nodes)?;
         Ok(Ast::Block {
-            meta: Meta { pos: Pos { line: 1, column: 1 }, ..Meta::default() },
+            meta: Meta {
+                pos: Pos { line: 1, column: 1 },
+                ..Meta::default()
+            },
             body: Body::Exprs(body),
         })
     }
@@ -664,7 +868,10 @@ impl<'a> Conv<'a> {
         for n in nodes {
             let mut ast = self.expr(*n)?;
             if let Some((newlines, at)) = self.terminator_after(n.end_byte()) {
-                ast.meta_mut().end_of_expression = Some(EndOfExpression { newlines, pos: self.pos(at) });
+                ast.meta_mut().end_of_expression = Some(EndOfExpression {
+                    newlines,
+                    pos: self.pos(at),
+                });
             }
             out.push(ast);
         }
@@ -703,7 +910,11 @@ impl<'a> Conv<'a> {
     /// line break that opens them, as the tokenizer removes both before the formatter sees the text.
     fn parts(&self, n: Node, indent: Option<u32>) -> Result<Vec<StrPart>, String> {
         let mut parts = Vec::new();
-        let mut heredoc = HeredocLines { width: indent.map(|w| w as usize), at_line_start: indent.is_some(), opening: indent.is_some() };
+        let mut heredoc = HeredocLines {
+            width: indent.map(|w| w as usize),
+            at_line_start: indent.is_some(),
+            opening: indent.is_some(),
+        };
         for c in children(n) {
             match c.kind() {
                 "quoted_content" => {
@@ -739,9 +950,15 @@ impl<'a> Conv<'a> {
         for node in content(n) {
             let args = content(node).into_iter().find(|c| c.kind() == "arguments");
             let split = match (node.kind(), node.child_by_field_name("target"), args) {
-                ("call", Some(target), Some(args)) if target.kind() == "identifier" && !self.text(args).starts_with('(') => {
+                ("call", Some(target), Some(args))
+                    if target.kind() == "identifier" && !self.text(args).starts_with('(') =>
+                {
                     let first_arg = args.named_child(0);
-                    first_arg.filter(|a| self.pos(a.start_byte()).line > self.pos(target.end_byte()).line).map(|_| (target, args))
+                    first_arg
+                        .filter(|a| {
+                            self.pos(a.start_byte()).line > self.pos(target.end_byte()).line
+                        })
+                        .map(|_| (target, args))
                 }
                 _ => None,
             };
@@ -774,10 +991,18 @@ impl<'a> Conv<'a> {
         let mut meta = self.meta(n);
         meta.format = Some(Format::Keyword);
         match n.kind() {
-            "keyword" => Ok(Ast::Atom { meta: with_token(meta, &normalize_identifier(self.text(n).trim_end())) }),
+            "keyword" => Ok(Ast::Atom {
+                meta: with_token(meta, &normalize_identifier(self.text(n).trim_end())),
+            }),
             "quoted_keyword" => {
                 let (meta, parts) = self.quoted(n)?;
-                Ok(Ast::QuotedAtom { meta: Meta { format: Some(Format::Keyword), ..meta }, parts })
+                Ok(Ast::QuotedAtom {
+                    meta: Meta {
+                        format: Some(Format::Keyword),
+                        ..meta
+                    },
+                    parts,
+                })
             }
             other => Err(format!("unexpected pair key `{other}`")),
         }
@@ -800,14 +1025,29 @@ impl<'a> Conv<'a> {
                 meta.last = Some(self.pos(n.start_byte() + last_segment));
                 Ast::Alias {
                     meta,
-                    segments: self.text(n).split('.').map(|s| s.trim().to_string()).collect(),
+                    segments: self
+                        .text(n)
+                        .split('.')
+                        .map(|s| s.trim().to_string())
+                        .collect(),
                 }
             }
-            "integer" => Ast::Integer { meta: with_token(meta, self.text(n)) },
-            "float" => Ast::Float { meta: with_token(meta, self.text(n)) },
-            "char" => Ast::Char { meta: with_token(meta, &self.original_text(n)) },
-            "atom" => Ast::Atom { meta: with_token(meta, &normalize_identifier(self.text(n))) },
-            "boolean" => Ast::Bool { meta, value: self.text(n) == "true" },
+            "integer" => Ast::Integer {
+                meta: with_token(meta, self.text(n)),
+            },
+            "float" => Ast::Float {
+                meta: with_token(meta, self.text(n)),
+            },
+            "char" => Ast::Char {
+                meta: with_token(meta, &self.original_text(n)),
+            },
+            "atom" => Ast::Atom {
+                meta: with_token(meta, &normalize_identifier(self.text(n))),
+            },
+            "boolean" => Ast::Bool {
+                meta,
+                value: self.text(n) == "true",
+            },
             "nil" => Ast::Nil { meta },
             "string" => {
                 let (meta, parts) = self.quoted(n)?;
@@ -833,44 +1073,74 @@ impl<'a> Conv<'a> {
                     .map(|c| self.text(c).to_string())
                     .unwrap_or_default();
                 let (meta, parts) = self.quoted(n)?;
-                Ast::Sigil { meta, name, parts, modifiers }
+                Ast::Sigil {
+                    meta,
+                    name,
+                    parts,
+                    modifiers,
+                }
             }
             "keyword" => Ast::Atom {
-                meta: Meta { format: Some(Format::Keyword), ..with_token(meta, &normalize_identifier(self.text(n).trim_end())) },
+                meta: Meta {
+                    format: Some(Format::Keyword),
+                    ..with_token(meta, &normalize_identifier(self.text(n).trim_end()))
+                },
             },
             "list" => {
                 let mut meta = meta;
                 meta.closing = Some(self.closing(n, 1));
                 meta.newlines = self.newlines_after(n.start_byte() + 1);
-                Ast::List { meta, items: self.items(n, true)? }
+                Ast::List {
+                    meta,
+                    items: self.items(n, true)?,
+                }
             }
             "keywords" => {
-                let meta = Meta { format: Some(Format::Keyword), ..meta };
-                Ast::List { meta, items: self.items(n, false)? }
+                let meta = Meta {
+                    format: Some(Format::Keyword),
+                    ..meta
+                };
+                Ast::List {
+                    meta,
+                    items: self.items(n, false)?,
+                }
             }
             "tuple" => {
                 let mut meta = meta;
                 meta.closing = Some(self.closing(n, 1));
                 meta.newlines = self.newlines_after(n.start_byte() + 1);
-                Ast::Tuple { meta, items: self.items(n, false)? }
+                Ast::Tuple {
+                    meta,
+                    items: self.items(n, false)?,
+                }
             }
             "bitstring" => {
                 let mut meta = meta;
                 meta.closing = Some(self.closing(n, 2));
                 meta.newlines = self.newlines_after(n.start_byte() + 2);
-                Ast::Bitstring { meta, items: self.items(n, false)? }
+                Ast::Bitstring {
+                    meta,
+                    items: self.items(n, false)?,
+                }
             }
             "map" => self.map(n, meta)?,
             "pair" => {
                 let key = self.key(field(n, "key")?)?;
                 let value = self.expr(field(n, "value")?)?;
-                Ast::Pair { meta, key: Box::new(key), value: Box::new(value) }
+                Ast::Pair {
+                    meta,
+                    key: Box::new(key),
+                    value: Box::new(value),
+                }
             }
             "block" => {
                 let mut meta = meta;
                 meta.closing = Some(self.closing(n, 1));
                 let nodes = content(n);
-                Ast::Block { meta, body: self.body_nodes(&nodes)? }
+                Ast::Block {
+                    meta,
+                    body: self.body_nodes(&nodes)?,
+                }
             }
             "unary_operator" => {
                 let op = field(n, "operator")?;
@@ -878,7 +1148,10 @@ impl<'a> Conv<'a> {
                 let operand = if operand_node.kind() == "(" {
                     // `&(&1 + 1)`: the operand is a parenthesised expression, which the grammar
                     // leaves as the parenthesis token plus the expression as a sibling.
-                    let inner = content(n).into_iter().last().ok_or("empty parenthesised operand")?;
+                    let inner = content(n)
+                        .into_iter()
+                        .last()
+                        .ok_or("empty parenthesised operand")?;
                     let kids = children(n);
                     let close = kids.last().ok_or("unclosed parenthesised operand")?;
                     Ast::Block {
@@ -899,7 +1172,10 @@ impl<'a> Conv<'a> {
                     return Ok(Ast::Binary {
                         meta: meta.clone(),
                         op: "/".to_string(),
-                        left: Box::new(Ast::Var { meta, name: "/".to_string() }),
+                        left: Box::new(Ast::Var {
+                            meta,
+                            name: "/".to_string(),
+                        }),
                         right: Box::new(operand),
                     });
                 }
@@ -915,7 +1191,10 @@ impl<'a> Conv<'a> {
             "binary_operator" => {
                 let op = field(n, "operator")?;
                 if self.text(op) == "=>" {
-                    return Err(format!("`=>` outside of a map at {}:{}", meta.pos.line, meta.pos.column));
+                    return Err(format!(
+                        "`=>` outside of a map at {}:{}",
+                        meta.pos.line, meta.pos.column
+                    ));
                 }
                 let right = field(n, "right")?;
                 let mut meta = self.meta(op);
@@ -926,9 +1205,19 @@ impl<'a> Conv<'a> {
                     meta.last = Some(self.pos(op.end_byte() - 2));
                 }
                 let (left, right) = (self.expr(field(n, "left")?)?, self.expr(right)?);
-                left_assoc(Ast::Binary { meta, op: self.text(op).to_string(), left: Box::new(left), right: Box::new(right) })
+                left_assoc(Ast::Binary {
+                    meta,
+                    op: self.text(op).to_string(),
+                    left: Box::new(left),
+                    right: Box::new(right),
+                })
             }
-            "dot" if n.child_by_field_name("right").is_some_and(|r| r.kind() == "tuple") => self.container(n)?,
+            "dot"
+                if n.child_by_field_name("right")
+                    .is_some_and(|r| r.kind() == "tuple") =>
+            {
+                self.container(n)?
+            }
             "dot" => {
                 let op = field(n, "operator")?;
                 let callee = Callee::Remote {
@@ -937,7 +1226,10 @@ impl<'a> Conv<'a> {
                     name: Box::new(self.expr(field(n, "right")?)?),
                 };
                 Ast::Call {
-                    meta: Meta { no_parens: true, ..meta },
+                    meta: Meta {
+                        no_parens: true,
+                        ..meta
+                    },
                     callee,
                     args: Vec::new(),
                     do_block: None,
@@ -948,17 +1240,30 @@ impl<'a> Conv<'a> {
                 let mut meta = meta;
                 meta.closing = Some(self.closing(n, 1));
                 meta.open = self.child_pos(n, "[");
-                meta.newlines = self.newlines_after(self.child_end(n, "[").unwrap_or(n.start_byte()));
+                meta.newlines =
+                    self.newlines_after(self.child_end(n, "[").unwrap_or(n.start_byte()));
                 let target = field(n, "target")?;
                 let key = Box::new(self.expr(field(n, "key")?)?);
                 // `@@x[1]` is `@(@x[1])` and `@(a)[1]` is `@((a)[1])`: the grammar nests the access above the
                 // operator, and Elixir puts the operator above the access of its operand.
                 let parenthesised = self.src.as_bytes().get(n.start_byte()) == Some(&b'(');
                 if let Some(inner) = bracket_operand(target).filter(|_| !parenthesised) {
-                    let access = Ast::Access { meta, target: Box::new(self.expr(inner)?), key };
-                    return Ok(Ast::Unary { meta: self.meta(target), op: "@".to_string(), operand: Box::new(access) });
+                    let access = Ast::Access {
+                        meta,
+                        target: Box::new(self.expr(inner)?),
+                        key,
+                    };
+                    return Ok(Ast::Unary {
+                        meta: self.meta(target),
+                        op: "@".to_string(),
+                        operand: Box::new(access),
+                    });
                 }
-                Ast::Access { meta, target: Box::new(self.expr(target)?), key }
+                Ast::Access {
+                    meta,
+                    target: Box::new(self.expr(target)?),
+                    key,
+                }
             }
             "anonymous_function" => {
                 let mut meta = meta;
@@ -989,11 +1294,17 @@ impl<'a> Conv<'a> {
     }
 
     fn child_pos(&self, n: Node, kind: &str) -> Option<Pos> {
-        children(n).into_iter().find(|c| c.kind() == kind).map(|c| self.pos(c.start_byte()))
+        children(n)
+            .into_iter()
+            .find(|c| c.kind() == kind)
+            .map(|c| self.pos(c.start_byte()))
     }
 
     fn child_end(&self, n: Node, kind: &str) -> Option<usize> {
-        children(n).into_iter().find(|c| c.kind() == kind).map(|c| c.end_byte())
+        children(n)
+            .into_iter()
+            .find(|c| c.kind() == kind)
+            .map(|c| c.end_byte())
     }
 
     /// Newlines directly after byte `from`, skipping spaces, blank lines and comments. This is the
@@ -1028,12 +1339,18 @@ impl<'a> Conv<'a> {
         let op = field(n, "operator")?;
         let tuple = field(n, "right")?;
         let dot = self.pos(op.start_byte());
-        let mut meta = Meta { pos: dot, ..Meta::default() };
+        let mut meta = Meta {
+            pos: dot,
+            ..Meta::default()
+        };
         meta.closing = Some(self.closing(tuple, 1));
         meta.newlines = self.newlines_after(tuple.start_byte() + 1);
         Ok(Ast::Call {
             meta,
-            callee: Callee::Container { target: Box::new(self.expr(field(n, "left")?)?), dot },
+            callee: Callee::Container {
+                target: Box::new(self.expr(field(n, "left")?)?),
+                dot,
+            },
             args: self.items(tuple, false)?,
             do_block: None,
         })
@@ -1083,7 +1400,12 @@ impl<'a> Conv<'a> {
             return self.expr(n);
         };
         let at = self.pos(n.start_byte());
-        let padded = format!("{}{}{}", "\n".repeat(at.line as usize - 1), " ".repeat(at.column as usize - 1), original);
+        let padded = format!(
+            "{}{}{}",
+            "\n".repeat(at.line as usize - 1),
+            " ".repeat(at.column as usize - 1),
+            original
+        );
         parse(&padded).map(|(ast, _)| ast)
     }
 
@@ -1105,12 +1427,16 @@ impl<'a> Conv<'a> {
                     self.push_entries(*later, &mut entries)?;
                 }
                 let mut meta = self.meta(op);
-                meta.newlines = self.newlines_between(op.end_byte(), field(*node, "right")?.start_byte());
+                meta.newlines =
+                    self.newlines_between(op.end_byte(), field(*node, "right")?.start_byte());
                 out.push(Ast::Binary {
                     meta,
                     op: "|".to_string(),
                     left: Box::new(self.expr(field(*node, "left")?)?),
-                    right: Box::new(Ast::List { meta: Meta::default(), items: entries }),
+                    right: Box::new(Ast::List {
+                        meta: Meta::default(),
+                        items: entries,
+                    }),
                 });
                 return Ok(out);
             }
@@ -1131,7 +1457,11 @@ impl<'a> Conv<'a> {
                 let mut key = self.expr(field(n, "left")?)?;
                 key.meta_mut().assoc = Some(self.pos(op.start_byte()));
                 let value = self.expr(field(n, "right")?)?;
-                out.push(Ast::Pair { meta: Meta::default(), key: Box::new(key), value: Box::new(value) });
+                out.push(Ast::Pair {
+                    meta: Meta::default(),
+                    key: Box::new(key),
+                    value: Box::new(value),
+                });
             }
             // `=>` binds loosest in a map, but the grammar may nest an operator above it, as in
             // `%{k => v | nil}`: the value is then `v | nil`.
@@ -1142,21 +1472,30 @@ impl<'a> Conv<'a> {
                 key.meta_mut().assoc = Some(self.pos(assoc_op.start_byte()));
                 let op = field(n, "operator")?;
                 let mut meta = self.meta(op);
-                meta.newlines = self.newlines_between(op.end_byte(), field(n, "right")?.start_byte());
+                meta.newlines =
+                    self.newlines_between(op.end_byte(), field(n, "right")?.start_byte());
                 let value = Ast::Binary {
                     meta,
                     op: self.text(op).to_string(),
                     left: Box::new(self.expr(field(assoc, "right")?)?),
                     right: Box::new(self.expr(field(n, "right")?)?),
                 };
-                out.push(Ast::Pair { meta: Meta::default(), key: Box::new(key), value: Box::new(value) });
+                out.push(Ast::Pair {
+                    meta: Meta::default(),
+                    key: Box::new(key),
+                    value: Box::new(value),
+                });
             }
             // `=>` binds loosest in a map, so an operator above it takes the key before the arrow: the
             // grammar nests `k :: v => w` as `k :: (v => w)`, and Elixir reads `(k :: v) => w`.
             _ => match self.split_association(n)? {
                 Some((mut key, assoc, value)) => {
                     key.meta_mut().assoc = Some(assoc);
-                    out.push(Ast::Pair { meta: Meta::default(), key: Box::new(key), value: Box::new(value) });
+                    out.push(Ast::Pair {
+                        meta: Meta::default(),
+                        key: Box::new(key),
+                        value: Box::new(value),
+                    });
                 }
                 // Any other expression is a bare entry, as in `%{hello, foo}`, which the parser accepts.
                 None => out.push(self.expr(n)?),
@@ -1165,7 +1504,7 @@ impl<'a> Conv<'a> {
         Ok(())
     }
 
-/// The `=>` of a map entry the grammar nested inside the operand of another operator, as in
+    /// The `=>` of a map entry the grammar nested inside the operand of another operator, as in
     /// `k :: v => w`: the key is rebuilt with that operator, and the arrow's position and value are returned.
     fn split_association(&self, n: Node) -> Result<Option<(Ast, Pos, Ast)>, String> {
         if n.kind() != "binary_operator" {
@@ -1173,7 +1512,11 @@ impl<'a> Conv<'a> {
         }
         let op = field(n, "operator")?;
         if self.text(op) == "=>" {
-            return Ok(Some((self.expr(field(n, "left")?)?, self.pos(op.start_byte()), self.expr(field(n, "right")?)?)));
+            return Ok(Some((
+                self.expr(field(n, "left")?)?,
+                self.pos(op.start_byte()),
+                self.expr(field(n, "right")?)?,
+            )));
         }
         let right = field(n, "right")?;
         let Some((key, assoc, value)) = self.split_association(right)? else {
@@ -1201,7 +1544,10 @@ impl<'a> Conv<'a> {
                 dot: self.pos(t.end_byte() - 1),
             }),
             "identifier" => Ok(Callee::Local(normalize_identifier(self.text(t)))),
-            "dot" if t.child_by_field_name("right").is_some_and(|r| r.kind() == "tuple") => {
+            "dot"
+                if t.child_by_field_name("right")
+                    .is_some_and(|r| r.kind() == "tuple") =>
+            {
                 Err("`x.{...}` as the callee of another call is not supported".to_string())
             }
             "dot" => {
@@ -1209,7 +1555,11 @@ impl<'a> Conv<'a> {
                 let target = Box::new(self.expr(field(t, "left")?)?);
                 let dot = self.pos(op.start_byte());
                 match t.child_by_field_name("right") {
-                    Some(right) => Ok(Callee::Remote { target, dot, name: Box::new(self.expr(right)?) }),
+                    Some(right) => Ok(Callee::Remote {
+                        target,
+                        dot,
+                        name: Box::new(self.expr(right)?),
+                    }),
                     None => Ok(Callee::Anonymous { target, dot }),
                 }
             }
@@ -1231,11 +1581,26 @@ impl<'a> Conv<'a> {
                 // The keywords are the key: `Access.get(expr, [key: value])`, whose brackets the formatter prints.
                 let key = match self.items(a, false)?.as_slice() {
                     [keywords @ Ast::List { .. }] => keywords.clone(),
-                    other => Ast::List { meta: Meta { pos: open, closing: Some(close), ..Meta::default() }, items: other.to_vec() },
+                    other => Ast::List {
+                        meta: Meta {
+                            pos: open,
+                            closing: Some(close),
+                            ..Meta::default()
+                        },
+                        items: other.to_vec(),
+                    },
                 };
                 return Ok(Ast::Access {
-                    meta: Meta { closing: Some(close), open: Some(open), newlines: self.newlines_after(a.start_byte() + 1), ..meta },
-                    target: Box::new(Ast::Var { meta: self.meta(target), name: name.clone() }),
+                    meta: Meta {
+                        closing: Some(close),
+                        open: Some(open),
+                        newlines: self.newlines_after(a.start_byte() + 1),
+                        ..meta
+                    },
+                    target: Box::new(Ast::Var {
+                        meta: self.meta(target),
+                        name: name.clone(),
+                    }),
                     key: Box::new(key),
                 });
             }
@@ -1259,13 +1624,21 @@ impl<'a> Conv<'a> {
             Some(d) => Some(self.do_block(d)?),
             None => None,
         };
-        Ok(Ast::Call { meta, callee, args, do_block })
+        Ok(Ast::Call {
+            meta,
+            callee,
+            args,
+            do_block,
+        })
     }
 
     fn do_block(&self, n: Node) -> Result<DoBlock, String> {
         let mut sections = vec![self.section(n)?];
         for c in content(n) {
-            if matches!(c.kind(), "after_block" | "rescue_block" | "catch_block" | "else_block") {
+            if matches!(
+                c.kind(),
+                "after_block" | "rescue_block" | "catch_block" | "else_block"
+            ) {
                 sections.push(self.section(c)?);
             }
         }
@@ -1279,10 +1652,18 @@ impl<'a> Conv<'a> {
 
     /// One keyword section (`do`, `after`, `rescue`, `catch`, `else`) and its body.
     fn section(&self, n: Node) -> Result<Section, String> {
-        let keyword = children(n).into_iter().next().ok_or("block without keyword")?;
+        let keyword = children(n)
+            .into_iter()
+            .next()
+            .ok_or("block without keyword")?;
         let nodes: Vec<Node> = content(n)
             .into_iter()
-            .filter(|c| !matches!(c.kind(), "after_block" | "rescue_block" | "catch_block" | "else_block"))
+            .filter(|c| {
+                !matches!(
+                    c.kind(),
+                    "after_block" | "rescue_block" | "catch_block" | "else_block"
+                )
+            })
             .collect();
         Ok(Section {
             meta: self.meta(keyword),
@@ -1302,7 +1683,11 @@ impl<'a> Conv<'a> {
         if let Some(left) = n.child_by_field_name("left") {
             let (args_node, guard_node) = if left.kind() == "binary_operator" {
                 when_pos = Some(self.pos(field(left, "operator")?.start_byte()));
-                when_newlines = self.operator_newlines(field(left, "left")?, field(left, "operator")?, field(left, "right")?);
+                when_newlines = self.operator_newlines(
+                    field(left, "left")?,
+                    field(left, "operator")?,
+                    field(left, "right")?,
+                );
                 (field(left, "left")?, Some(field(left, "right")?))
             } else {
                 (left, None)
@@ -1313,7 +1698,8 @@ impl<'a> Conv<'a> {
             }
             args = self.items(args_node, false)?;
             // Parentheses holding only newlines are an empty head, as `()` is.
-            if matches!(args.as_slice(), [Ast::Block { body: Body::Exprs(xs), .. }] if xs.is_empty()) {
+            if matches!(args.as_slice(), [Ast::Block { body: Body::Exprs(xs), .. }] if xs.is_empty())
+            {
                 args.clear();
             }
             if let Some(g) = guard_node {
@@ -1324,7 +1710,14 @@ impl<'a> Conv<'a> {
             Some(b) => self.exprs(&content(b))?,
             None => Vec::new(),
         };
-        Ok(Clause { meta, args, guard, when_pos, when_newlines, body })
+        Ok(Clause {
+            meta,
+            args,
+            guard,
+            when_pos,
+            when_newlines,
+            body,
+        })
     }
 }
 
@@ -1333,7 +1726,9 @@ mod tests {
     use super::*;
 
     fn parse_ok(src: &str) -> Ast {
-        parse(src).unwrap_or_else(|e| panic!("{src:?} failed: {e}")).0
+        parse(src)
+            .unwrap_or_else(|e| panic!("{src:?} failed: {e}"))
+            .0
     }
 
     fn parse_err(src: &str) -> String {
@@ -1382,9 +1777,10 @@ mod tests {
         match a {
             Ast::Var { name, .. } => name.clone(),
             Ast::Alias { segments, .. } => segments.join("."),
-            Ast::Integer { meta } | Ast::Float { meta } | Ast::Char { meta } | Ast::Atom { meta } => {
-                meta.token.clone().unwrap_or_default()
-            }
+            Ast::Integer { meta }
+            | Ast::Float { meta }
+            | Ast::Char { meta }
+            | Ast::Atom { meta } => meta.token.clone().unwrap_or_default(),
             Ast::Bool { value, .. } => value.to_string(),
             Ast::Nil { .. } => "nil".to_string(),
             Ast::Str { meta, parts } => {
@@ -1396,7 +1792,12 @@ mod tests {
                 format!("{d}{}{d}", parts_sx(parts))
             }
             Ast::QuotedAtom { parts, .. } => format!(":\"{}\"", parts_sx(parts)),
-            Ast::Sigil { meta, name, parts, modifiers } => {
+            Ast::Sigil {
+                meta,
+                name,
+                parts,
+                modifiers,
+            } => {
                 let d = meta.delimiter.clone().unwrap_or_default();
                 format!("~{name}{d}{}{d}{modifiers}", parts_sx(parts))
             }
@@ -1415,7 +1816,12 @@ mod tests {
             }
             Ast::Pair { key, value, .. } => format!("{} {}", sx(key), sx(value)),
             Ast::Block { body, .. } => format!("({})", body_sx(body)),
-            Ast::Call { meta, callee, args, do_block } => {
+            Ast::Call {
+                meta,
+                callee,
+                args,
+                do_block,
+            } => {
                 let head = match callee {
                     Callee::Local(n) => n.clone(),
                     Callee::Remote { target, name, .. } => format!("{}.{}", sx(target), sx(name)),
@@ -1441,7 +1847,9 @@ mod tests {
                 }
                 out
             }
-            Ast::Binary { op, left, right, .. } => format!("({op} {} {})", sx(left), sx(right)),
+            Ast::Binary {
+                op, left, right, ..
+            } => format!("({op} {} {})", sx(left), sx(right)),
             Ast::Unary { op, operand, .. } => format!("({op} {})", sx(operand)),
             Ast::Access { target, key, .. } => format!("access({}, {})", sx(target), sx(key)),
             Ast::Fn { clauses, .. } => {
@@ -1466,74 +1874,143 @@ mod tests {
 
     #[test]
     fn capture_with_a_space_before_an_integer_takes_the_access() {
-        assert_eq!(crate::format::format_string("& 1[:foo]\n", 98).unwrap(), "& 1[:foo]");
-        assert_eq!(crate::format::format_string("&1[:foo]\n", 98).unwrap(), "&1[:foo]");
+        assert_eq!(
+            crate::format::format_string("& 1[:foo]\n", 98).unwrap(),
+            "& 1[:foo]"
+        );
+        assert_eq!(
+            crate::format::format_string("&1[:foo]\n", 98).unwrap(),
+            "&1[:foo]"
+        );
     }
 
     #[test]
     fn capture_takes_the_binary_operators_and_dot_calls_above_it() {
-        assert_eq!(crate::format::format_string("&(1 + 2).foo/1\n", 98).unwrap(), "&(1 + 2).foo/1");
-        assert_eq!(crate::format::format_string("& a + b\n", 98).unwrap(), "&(a + b)");
-        assert_eq!(crate::format::format_string("&1 + 2\n", 98).unwrap(), "&1 + 2");
+        assert_eq!(
+            crate::format::format_string("&(1 + 2).foo/1\n", 98).unwrap(),
+            "&(1 + 2).foo/1"
+        );
+        assert_eq!(
+            crate::format::format_string("& a + b\n", 98).unwrap(),
+            "&(a + b)"
+        );
+        assert_eq!(
+            crate::format::format_string("&1 + 2\n", 98).unwrap(),
+            "&1 + 2"
+        );
     }
 
     // Recovered constructs
     #[test]
     fn at_sign_over_a_bracket_takes_the_access_of_its_operand() {
-        assert_eq!(crate::format::format_string("@@x[1]\n", 98).unwrap(), "@@x[1]");
-        assert_eq!(crate::format::format_string("(@&1)[0]\n", 98).unwrap(), "(@&1)[0]");
-        assert_eq!(crate::format::format_string("(@(@true)[1])[4]\n", 98).unwrap(), "(@(@true)[1])[4]");
+        assert_eq!(
+            crate::format::format_string("@@x[1]\n", 98).unwrap(),
+            "@@x[1]"
+        );
+        assert_eq!(
+            crate::format::format_string("(@&1)[0]\n", 98).unwrap(),
+            "(@&1)[0]"
+        );
+        assert_eq!(
+            crate::format::format_string("(@(@true)[1])[4]\n", 98).unwrap(),
+            "(@(@true)[1])[4]"
+        );
     }
 
     #[test]
     fn association_under_an_operator_takes_the_operator_into_its_key() {
-        assert_eq!(crate::format::format_string("x = %{k :: ey => \"r\"}\n", 98).unwrap(), "x = %{(k :: ey) => \"r\"}");
-        assert_eq!(crate::format::format_string("x = %{a when b => 1, c <- d => 2}\n", 98).unwrap(), "x = %{(a when b) => 1, (c <- d) => 2}");
+        assert_eq!(
+            crate::format::format_string("x = %{k :: ey => \"r\"}\n", 98).unwrap(),
+            "x = %{(k :: ey) => \"r\"}"
+        );
+        assert_eq!(
+            crate::format::format_string("x = %{a when b => 1, c <- d => 2}\n", 98).unwrap(),
+            "x = %{(a when b) => 1, (c <- d) => 2}"
+        );
     }
 
     #[test]
     fn struct_names_that_are_not_aliases_are_formatted_as_written() {
-        assert_eq!(crate::format::format_string("x = %1{}\n", 98).unwrap(), "x = %1{}");
-        assert_eq!(crate::format::format_string("x = %(\n  a\n  b\n){}\n", 98).unwrap(), "x = %(\n  a\n  b\n){}");
+        assert_eq!(
+            crate::format::format_string("x = %1{}\n", 98).unwrap(),
+            "x = %1{}"
+        );
+        assert_eq!(
+            crate::format::format_string("x = %(\n  a\n  b\n){}\n", 98).unwrap(),
+            "x = %(\n  a\n  b\n){}"
+        );
     }
-
 
     #[test]
     fn double_slash_after_an_operator_is_the_division_of_a_variable() {
-        assert_eq!(crate::format::format_string("7 > //?\\n\n", 98).unwrap(), "7 > (//?\\n)");
+        assert_eq!(
+            crate::format::format_string("7 > //?\\n\n", 98).unwrap(),
+            "7 > (//?\\n)"
+        );
     }
 
     #[test]
     fn at_sign_before_an_operator_is_the_at_variable() {
-        assert_eq!(crate::format::format_string("@@/x\n", 98).unwrap(), "@@ / x");
-        assert_eq!(crate::format::format_string("@@@/x\n", 98).unwrap(), "@@@ / x");
+        assert_eq!(
+            crate::format::format_string("@@/x\n", 98).unwrap(),
+            "@@ / x"
+        );
+        assert_eq!(
+            crate::format::format_string("@@@/x\n", 98).unwrap(),
+            "@@@ / x"
+        );
     }
 
     #[test]
     fn anonymous_call_takes_a_do_block() {
-        assert_eq!(crate::format::format_string("callback.(a, b) do :ok end\n", 98).unwrap(), "callback. a, b do\n  :ok\nend");
+        assert_eq!(
+            crate::format::format_string("callback.(a, b) do :ok end\n", 98).unwrap(),
+            "callback. a, b do\n  :ok\nend"
+        );
     }
 
     #[test]
     fn name_starting_with_in_is_not_the_in_operator() {
-        assert_eq!(crate::format::format_string("invalid_keys\n", 98).unwrap(), "invalid_keys");
-        assert_eq!(crate::format::format_string("foo do\n  a ->\n    b\n\n  invalid ->\n    invalid\nend\n", 98).unwrap(), "foo do\n  a ->\n    b\n\n  invalid ->\n    invalid\nend");
+        assert_eq!(
+            crate::format::format_string("invalid_keys\n", 98).unwrap(),
+            "invalid_keys"
+        );
+        assert_eq!(
+            crate::format::format_string(
+                "foo do\n  a ->\n    b\n\n  invalid ->\n    invalid\nend\n",
+                98
+            )
+            .unwrap(),
+            "foo do\n  a ->\n    b\n\n  invalid ->\n    invalid\nend"
+        );
     }
 
     #[test]
     fn parentheses_holding_only_newlines_are_an_empty_clause_head() {
-        assert_eq!(crate::format::format_string("fn (\n) -> 1 end\n", 98).unwrap(), "fn -> 1 end");
-        assert_eq!(crate::format::format_string("fn (\n\n) when x -> 1 end\n", 98).unwrap(), "fn () when x -> 1 end");
+        assert_eq!(
+            crate::format::format_string("fn (\n) -> 1 end\n", 98).unwrap(),
+            "fn -> 1 end"
+        );
+        assert_eq!(
+            crate::format::format_string("fn (\n\n) when x -> 1 end\n", 98).unwrap(),
+            "fn () when x -> 1 end"
+        );
     }
 
     #[test]
     fn unary_operator_over_a_do_block_call_binds_before_the_operators_after_it() {
-        assert_eq!(crate::format::format_string("!if a do\n  b\nend || c\n", 98).unwrap(), "!if a do\n  b\nend || c");
+        assert_eq!(
+            crate::format::format_string("!if a do\n  b\nend || c\n", 98).unwrap(),
+            "!if a do\n  b\nend || c"
+        );
     }
 
     #[test]
     fn access_with_keywords_keeps_the_brackets() {
-        assert_eq!(crate::format::format_string("expr[foo: bar, baz: bat]\n", 98).unwrap(), "expr[foo: bar, baz: bat]");
+        assert_eq!(
+            crate::format::format_string("expr[foo: bar, baz: bat]\n", 98).unwrap(),
+            "expr[foo: bar, baz: bat]"
+        );
     }
 
     // Identifiers and calls
@@ -1594,7 +2071,9 @@ mod tests {
     #[test]
     fn remote_name_without_call_is_no_parens() {
         match parse_ok("Foo.bar") {
-            Ast::Call { meta, args, callee, .. } => {
+            Ast::Call {
+                meta, args, callee, ..
+            } => {
                 assert!(meta.no_parens);
                 assert!(args.is_empty());
                 assert!(matches!(callee, Callee::Remote { .. }));
@@ -1632,7 +2111,9 @@ mod tests {
     #[test]
     fn do_block_records_do_and_end_positions() {
         match parse_ok("foo do\n  1\nend") {
-            Ast::Call { do_block: Some(d), .. } => {
+            Ast::Call {
+                do_block: Some(d), ..
+            } => {
                 assert_eq!(d.meta.pos, Pos { line: 1, column: 5 });
                 assert_eq!(d.meta.end, Some(Pos { line: 3, column: 1 }));
             }
@@ -1718,7 +2199,12 @@ mod tests {
 
     #[test]
     fn binary_operator_counts_line_breaks_around_it() {
-        for (src, newlines) in [("foo\n|> bar", 1), ("foo |>\n  bar", 1), ("foo\n\n|> bar", 2), ("foo |> bar", 0)] {
+        for (src, newlines) in [
+            ("foo\n|> bar", 1),
+            ("foo |>\n  bar", 1),
+            ("foo\n\n|> bar", 2),
+            ("foo |> bar", 0),
+        ] {
             match parse_ok(src) {
                 Ast::Binary { meta, .. } => assert_eq!(meta.newlines, newlines, "{src:?}"),
                 other => panic!("{src:?} is not a binary operator: {other:?}"),
@@ -1728,21 +2214,35 @@ mod tests {
 
     #[test]
     fn map_accepts_bare_entries() {
-        let Ast::Map { items, .. } = parse_ok("%{hello, foo}") else { panic!("not a map") };
+        let Ast::Map { items, .. } = parse_ok("%{hello, foo}") else {
+            panic!("not a map")
+        };
         assert_eq!(items.len(), 2);
     }
 
     #[test]
     fn guard_counts_line_breaks_before_when() {
-        let Ast::Call { do_block: Some(block), .. } = parse_ok("case x do\n  a\n  when b -> c\nend") else {
+        let Ast::Call {
+            do_block: Some(block),
+            ..
+        } = parse_ok("case x do\n  a\n  when b -> c\nend")
+        else {
             panic!("not a case block")
         };
-        let Body::Clauses(clauses) = &block.sections[0].body else { panic!("no clauses") };
+        let Body::Clauses(clauses) = &block.sections[0].body else {
+            panic!("no clauses")
+        };
         assert_eq!(clauses[0].when_newlines, 1);
-        let Ast::Call { do_block: Some(block), .. } = parse_ok("case x do\n  a when b -> c\nend") else {
+        let Ast::Call {
+            do_block: Some(block),
+            ..
+        } = parse_ok("case x do\n  a when b -> c\nend")
+        else {
             panic!("not a case block")
         };
-        let Body::Clauses(clauses) = &block.sections[0].body else { panic!("no clauses") };
+        let Body::Clauses(clauses) = &block.sections[0].body else {
+            panic!("no clauses")
+        };
         assert_eq!(clauses[0].when_newlines, 0);
     }
 
@@ -1819,12 +2319,18 @@ mod tests {
 
     #[test]
     fn a_line_break_before_a_double_slash_operand_is_dropped() {
-        assert_eq!(crate::format::format_string("7>\n//?\\n\n", 98).unwrap(), "7 > (//?\\n)");
+        assert_eq!(
+            crate::format::format_string("7>\n//?\\n\n", 98).unwrap(),
+            "7 > (//?\\n)"
+        );
     }
 
     #[test]
     fn blanks_after_a_heredoc_opening_are_dropped() {
-        assert_eq!(crate::format::format_string("x = \"\"\" \t\nabc\n\"\"\"\n", 98).unwrap(), "x = \"\"\"\nabc\n\"\"\"");
+        assert_eq!(
+            crate::format::format_string("x = \"\"\" \t\nabc\n\"\"\"\n", 98).unwrap(),
+            "x = \"\"\"\nabc\n\"\"\""
+        );
     }
 
     #[test]
@@ -1933,7 +2439,10 @@ mod tests {
 
     #[test]
     fn anonymous_function_with_guard() {
-        assert_eq!(sx_of("fn x when x > 1 -> x end"), "fn x when (> x 1) -> x end");
+        assert_eq!(
+            sx_of("fn x when x > 1 -> x end"),
+            "fn x when (> x 1) -> x end"
+        );
     }
 
     #[test]
@@ -1949,10 +2458,16 @@ mod tests {
     #[test]
     fn end_of_expression_counts_blank_lines() {
         match parse_ok("a\n\n\nb") {
-            Ast::Block { body: Body::Exprs(xs), .. } => {
+            Ast::Block {
+                body: Body::Exprs(xs),
+                ..
+            } => {
                 assert_eq!(
                     xs[0].meta().end_of_expression,
-                    Some(EndOfExpression { newlines: 3, pos: Pos { line: 1, column: 2 } })
+                    Some(EndOfExpression {
+                        newlines: 3,
+                        pos: Pos { line: 1, column: 2 }
+                    })
                 );
                 assert!(xs[1].meta().end_of_expression.is_none());
             }
@@ -1963,8 +2478,14 @@ mod tests {
     #[test]
     fn semicolon_is_zero_newlines() {
         match parse_ok("a; b") {
-            Ast::Block { body: Body::Exprs(xs), .. } => {
-                assert_eq!(xs[0].meta().end_of_expression.as_ref().map(|e| e.newlines), Some(0));
+            Ast::Block {
+                body: Body::Exprs(xs),
+                ..
+            } => {
+                assert_eq!(
+                    xs[0].meta().end_of_expression.as_ref().map(|e| e.newlines),
+                    Some(0)
+                );
             }
             other => panic!("{other:?}"),
         }
@@ -1978,7 +2499,10 @@ mod tests {
     #[test]
     fn empty_file_is_empty_block() {
         match parse_ok("") {
-            Ast::Block { body: Body::Exprs(xs), .. } => assert!(xs.is_empty()),
+            Ast::Block {
+                body: Body::Exprs(xs),
+                ..
+            } => assert!(xs.is_empty()),
             other => panic!("{other:?}"),
         }
     }
@@ -1989,15 +2513,33 @@ mod tests {
         assert_eq!(comments.len(), 3);
         assert_eq!(
             comments[0],
-            Comment { line: 1, column: 1, text: "# one".into(), previous_eol_count: 1, next_eol_count: 1 }
+            Comment {
+                line: 1,
+                column: 1,
+                text: "# one".into(),
+                previous_eol_count: 1,
+                next_eol_count: 1
+            }
         );
         assert_eq!(
             comments[1],
-            Comment { line: 2, column: 3, text: "# two".into(), previous_eol_count: 0, next_eol_count: 2 }
+            Comment {
+                line: 2,
+                column: 3,
+                text: "# two".into(),
+                previous_eol_count: 0,
+                next_eol_count: 2
+            }
         );
         assert_eq!(
             comments[2],
-            Comment { line: 4, column: 1, text: "# three".into(), previous_eol_count: 2, next_eol_count: 1 }
+            Comment {
+                line: 4,
+                column: 1,
+                text: "# three".into(),
+                previous_eol_count: 2,
+                next_eol_count: 1
+            }
         );
     }
 

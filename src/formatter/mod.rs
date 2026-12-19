@@ -5,8 +5,8 @@
 //! because the Elixir ones thread `state` through.
 
 use crate::algebra::*;
-use unicode_segmentation::UnicodeSegmentation;
 use crate::quoted::{Args, Meta, MetaValue, Q};
+use unicode_segmentation::UnicodeSegmentation;
 
 mod blocks;
 mod calls;
@@ -68,81 +68,84 @@ pub enum Arity {
 /// without parentheses unless the source had them.
 pub fn default_locals_without_parens() -> Vec<(String, Arity)> {
     const LOCALS: &[(&str, Arity)] = &[
-    ("alias", Arity::N(1)),
-    ("alias", Arity::N(2)),
-    ("case", Arity::N(2)),
-    ("cond", Arity::N(1)),
-    ("for", Arity::Any),
-    ("import", Arity::N(1)),
-    ("import", Arity::N(2)),
-    ("quote", Arity::N(1)),
-    ("quote", Arity::N(2)),
-    ("receive", Arity::N(1)),
-    ("require", Arity::N(1)),
-    ("require", Arity::N(2)),
-    ("try", Arity::N(1)),
-    ("with", Arity::Any),
-    ("def", Arity::N(1)),
-    ("def", Arity::N(2)),
-    ("defp", Arity::N(1)),
-    ("defp", Arity::N(2)),
-    ("defguard", Arity::N(1)),
-    ("defguardp", Arity::N(1)),
-    ("defmacro", Arity::N(1)),
-    ("defmacro", Arity::N(2)),
-    ("defmacrop", Arity::N(1)),
-    ("defmacrop", Arity::N(2)),
-    ("defmodule", Arity::N(2)),
-    ("defdelegate", Arity::N(2)),
-    ("defexception", Arity::N(1)),
-    ("defoverridable", Arity::N(1)),
-    ("defstruct", Arity::N(1)),
-    ("destructure", Arity::N(2)),
-    ("raise", Arity::N(1)),
-    ("raise", Arity::N(2)),
-    ("reraise", Arity::N(2)),
-    ("reraise", Arity::N(3)),
-    ("if", Arity::N(2)),
-    ("unless", Arity::N(2)),
-    ("use", Arity::N(1)),
-    ("use", Arity::N(2)),
-    ("defrecord", Arity::N(2)),
-    ("defrecord", Arity::N(3)),
-    ("defrecordp", Arity::N(2)),
-    ("defrecordp", Arity::N(3)),
-    ("assert", Arity::N(1)),
-    ("assert", Arity::N(2)),
-    ("assert_in_delta", Arity::N(3)),
-    ("assert_in_delta", Arity::N(4)),
-    ("assert_raise", Arity::N(2)),
-    ("assert_raise", Arity::N(3)),
-    ("assert_receive", Arity::N(1)),
-    ("assert_receive", Arity::N(2)),
-    ("assert_receive", Arity::N(3)),
-    ("assert_received", Arity::N(1)),
-    ("assert_received", Arity::N(2)),
-    ("doctest", Arity::N(1)),
-    ("doctest", Arity::N(2)),
-    ("refute", Arity::N(1)),
-    ("refute", Arity::N(2)),
-    ("refute_in_delta", Arity::N(3)),
-    ("refute_in_delta", Arity::N(4)),
-    ("refute_receive", Arity::N(1)),
-    ("refute_receive", Arity::N(2)),
-    ("refute_receive", Arity::N(3)),
-    ("refute_received", Arity::N(1)),
-    ("refute_received", Arity::N(2)),
-    ("setup", Arity::N(1)),
-    ("setup", Arity::N(2)),
-    ("setup_all", Arity::N(1)),
-    ("setup_all", Arity::N(2)),
-    ("test", Arity::N(1)),
-    ("test", Arity::N(2)),
-    ("config", Arity::N(2)),
-    ("config", Arity::N(3)),
-    ("import_config", Arity::N(1)),
+        ("alias", Arity::N(1)),
+        ("alias", Arity::N(2)),
+        ("case", Arity::N(2)),
+        ("cond", Arity::N(1)),
+        ("for", Arity::Any),
+        ("import", Arity::N(1)),
+        ("import", Arity::N(2)),
+        ("quote", Arity::N(1)),
+        ("quote", Arity::N(2)),
+        ("receive", Arity::N(1)),
+        ("require", Arity::N(1)),
+        ("require", Arity::N(2)),
+        ("try", Arity::N(1)),
+        ("with", Arity::Any),
+        ("def", Arity::N(1)),
+        ("def", Arity::N(2)),
+        ("defp", Arity::N(1)),
+        ("defp", Arity::N(2)),
+        ("defguard", Arity::N(1)),
+        ("defguardp", Arity::N(1)),
+        ("defmacro", Arity::N(1)),
+        ("defmacro", Arity::N(2)),
+        ("defmacrop", Arity::N(1)),
+        ("defmacrop", Arity::N(2)),
+        ("defmodule", Arity::N(2)),
+        ("defdelegate", Arity::N(2)),
+        ("defexception", Arity::N(1)),
+        ("defoverridable", Arity::N(1)),
+        ("defstruct", Arity::N(1)),
+        ("destructure", Arity::N(2)),
+        ("raise", Arity::N(1)),
+        ("raise", Arity::N(2)),
+        ("reraise", Arity::N(2)),
+        ("reraise", Arity::N(3)),
+        ("if", Arity::N(2)),
+        ("unless", Arity::N(2)),
+        ("use", Arity::N(1)),
+        ("use", Arity::N(2)),
+        ("defrecord", Arity::N(2)),
+        ("defrecord", Arity::N(3)),
+        ("defrecordp", Arity::N(2)),
+        ("defrecordp", Arity::N(3)),
+        ("assert", Arity::N(1)),
+        ("assert", Arity::N(2)),
+        ("assert_in_delta", Arity::N(3)),
+        ("assert_in_delta", Arity::N(4)),
+        ("assert_raise", Arity::N(2)),
+        ("assert_raise", Arity::N(3)),
+        ("assert_receive", Arity::N(1)),
+        ("assert_receive", Arity::N(2)),
+        ("assert_receive", Arity::N(3)),
+        ("assert_received", Arity::N(1)),
+        ("assert_received", Arity::N(2)),
+        ("doctest", Arity::N(1)),
+        ("doctest", Arity::N(2)),
+        ("refute", Arity::N(1)),
+        ("refute", Arity::N(2)),
+        ("refute_in_delta", Arity::N(3)),
+        ("refute_in_delta", Arity::N(4)),
+        ("refute_receive", Arity::N(1)),
+        ("refute_receive", Arity::N(2)),
+        ("refute_receive", Arity::N(3)),
+        ("refute_received", Arity::N(1)),
+        ("refute_received", Arity::N(2)),
+        ("setup", Arity::N(1)),
+        ("setup", Arity::N(2)),
+        ("setup_all", Arity::N(1)),
+        ("setup_all", Arity::N(2)),
+        ("test", Arity::N(1)),
+        ("test", Arity::N(2)),
+        ("config", Arity::N(2)),
+        ("config", Arity::N(3)),
+        ("import_config", Arity::N(1)),
     ];
-    LOCALS.iter().map(|(name, arity)| (name.to_string(), *arity)).collect()
+    LOCALS
+        .iter()
+        .map(|(name, arity)| (name.to_string(), *arity))
+        .collect()
 }
 
 /// The `context` argument of `quoted_to_algebra`: the context atoms of the Elixir source.
@@ -208,9 +211,11 @@ pub fn is_atom(q: &Q, name: &str) -> bool {
 /// `{{:., _, [mod, fun]}, meta, args}`: the module and function of a remote call.
 pub fn remote_parts(form: &Q) -> Option<(&Q, &Q)> {
     match form {
-        Q::Node { form: dot, args: Args::List(list), .. } if is_atom(dot, ".") && list.len() == 2 => {
-            Some((&list[0], &list[1]))
-        }
+        Q::Node {
+            form: dot,
+            args: Args::List(list),
+            ..
+        } if is_atom(dot, ".") && list.len() == 2 => Some((&list[0], &list[1])),
         _ => None,
     }
 }
@@ -234,7 +239,11 @@ pub fn quoted_to_algebra(quoted: &Q, context: Ctx, state: State) -> (Doc, State)
 }
 
 /// `quoted_to_algebra_with_parens_if_operator/3`.
-pub fn quoted_to_algebra_with_parens_if_operator(ast: &Q, context: Ctx, state: State) -> (Doc, State) {
+pub fn quoted_to_algebra_with_parens_if_operator(
+    ast: &Q,
+    context: Ctx,
+    state: State,
+) -> (Doc, State) {
     let (doc, state) = quoted_to_algebra(ast, context, state);
     (wrap_in_parens_if_operator(doc, ast), state)
 }
@@ -261,7 +270,14 @@ fn quoted_to_algebra_without_comments(quoted: &Q, context: Ctx, state: State) ->
 }
 
 /// The clauses for `{form, meta, args}` triples, in the order of the Elixir source.
-fn node_to_algebra(form: &Q, meta: &Meta, args: &Args, quoted: &Q, context: Ctx, state: State) -> (Doc, State) {
+fn node_to_algebra(
+    form: &Q,
+    meta: &Meta,
+    args: &Args,
+    quoted: &Q,
+    context: Ctx,
+    state: State,
+) -> (Doc, State) {
     // {{:special, :clause_args}, _meta, [args]}
     if let (Some("clause_args"), Args::List(list)) = (special_kind(form), args) {
         if let [arg] = list.as_slice() {
@@ -306,7 +322,12 @@ fn node_to_algebra(form: &Q, meta: &Meta, args: &Args, quoted: &Q, context: Ctx,
         }
         // {{:., _, [:erlang, :binary_to_atom]}, _, [{:<<>>, _, entries} = bitstring, :utf8]}
         if is_atom(module, "erlang") && is_atom(fun, "binary_to_atom") {
-            if let [Q::Node { form: bin_form, args: Args::List(entries), .. }, utf8] = list {
+            if let [Q::Node {
+                form: bin_form,
+                args: Args::List(entries),
+                ..
+            }, utf8] = list
+            {
                 if is_atom(bin_form, "<<>>") && is_atom(utf8, "utf8") {
                     return binary_to_atom_to_algebra(quoted, entries, context, state);
                 }
@@ -322,7 +343,12 @@ fn node_to_algebra(form: &Q, meta: &Meta, args: &Args, quoted: &Q, context: Ctx,
 
     // {:%, _, [name, {:%{}, meta, args}]}
     if is_atom(form, "%") {
-        if let [name, Q::Node { form: map_form, meta: map_meta, args: Args::List(map_args) }] = list {
+        if let [name, Q::Node {
+            form: map_form,
+            meta: map_meta,
+            args: Args::List(map_args),
+        }] = list
+        {
             if is_atom(map_form, "%{}") {
                 let (name_doc, state) = quoted_to_algebra(name, Ctx::ParensArg, state);
                 return map_to_algebra(map_meta, name_doc, map_args, state);
@@ -366,7 +392,12 @@ fn node_to_algebra(form: &Q, meta: &Meta, args: &Args, quoted: &Q, context: Ctx,
 
     // not(left in right) and left not in right
     if is_atom(form, "not") {
-        if let [Q::Node { form: in_form, args: Args::List(in_args), .. }] = list {
+        if let [Q::Node {
+            form: in_form,
+            args: Args::List(in_args),
+            ..
+        }] = list
+        {
             if is_atom(in_form, "in") {
                 if let [left, right] = in_args.as_slice() {
                     return binary_op_to_algebra("in", "not in", meta, left, right, context, state);
@@ -380,7 +411,10 @@ fn node_to_algebra(form: &Q, meta: &Meta, args: &Args, quoted: &Q, context: Ctx,
         if (fun == "defmacro" || fun == "defmacrop") && state.migrate_call_parens_on_pipe {
             if let [Q::Node { form: pipe, .. }, _] = list {
                 if is_atom(pipe, "|>") {
-                    let state = State { migrate_call_parens_on_pipe: false, ..state };
+                    let state = State {
+                        migrate_call_parens_on_pipe: false,
+                        ..state
+                    };
                     return quoted_to_algebra(quoted, context, state);
                 }
             }
@@ -389,7 +423,11 @@ fn node_to_algebra(form: &Q, meta: &Meta, args: &Args, quoted: &Q, context: Ctx,
 
     // The nullary range is only written in parentheses where it would be read as an operator
     if is_atom(form, "..") && list.is_empty() {
-        let doc = if matches!(context, Ctx::NoParensArg | Ctx::NoParensOneArg) { string("(..)") } else { string("..") };
+        let doc = if matches!(context, Ctx::NoParensArg | Ctx::NoParensOneArg) {
+            string("(..)")
+        } else {
+            string("..")
+        };
         return (doc, state);
     }
 
@@ -399,7 +437,10 @@ fn node_to_algebra(form: &Q, meta: &Meta, args: &Args, quoted: &Q, context: Ctx,
         }
     }
     if state.migrate_unless && defmacro_unless(form, list) {
-        let state = State { migrate_unless: false, ..state };
+        let state = State {
+            migrate_unless: false,
+            ..state
+        };
         return quoted_to_algebra(quoted, context, state);
     }
 
@@ -433,10 +474,21 @@ fn node_to_algebra(form: &Q, meta: &Meta, args: &Args, quoted: &Q, context: Ctx,
 }
 
 /// The clauses for `{:__block__, meta, args}`, in the order of the Elixir source.
-fn block_literal_to_algebra(meta: &Meta, list: &[Q], quoted: &Q, context: Ctx, state: State) -> (Doc, State) {
+fn block_literal_to_algebra(
+    meta: &Meta,
+    list: &[Q],
+    quoted: &Q,
+    context: Ctx,
+    state: State,
+) -> (Doc, State) {
     // {:__block__, meta, [{left, right}]}
     if let [Q::Tuple2(left, right)] = list {
-        return tuple_to_algebra(meta, &[(**left).clone(), (**right).clone()], Join::FlexBreak, state);
+        return tuple_to_algebra(
+            meta,
+            &[(**left).clone(), (**right).clone()],
+            Join::FlexBreak,
+            state,
+        );
     }
 
     // (left -> right)
@@ -478,9 +530,15 @@ fn block_literal_to_algebra(meta: &Meta, list: &[Q], quoted: &Q, context: Ctx, s
     }
 
     // (unquote_splicing(...))
-    if let [Q::Node { form, meta: inner_meta, args: Args::List(inner_args) }] = list {
+    if let [Q::Node {
+        form,
+        meta: inner_meta,
+        args: Args::List(inner_args),
+    }] = list
+    {
         if is_atom(form, "unquote_splicing") && inner_args.len() == 1 {
-            let (doc, state) = local_to_algebra("unquote_splicing", inner_meta, inner_args, context, state);
+            let (doc, state) =
+                local_to_algebra("unquote_splicing", inner_meta, inner_args, context, state);
             return (wrap_in_parens(doc), state);
         }
     }
@@ -501,7 +559,13 @@ fn block_literal_to_algebra(meta: &Meta, list: &[Q], quoted: &Q, context: Ctx, s
 }
 
 /// The clauses for `{fun, meta, args}` with an atom `fun`.
-fn local_or_operator_to_algebra(fun: &str, meta: &Meta, list: &[Q], context: Ctx, state: State) -> (Doc, State) {
+fn local_or_operator_to_algebra(
+    fun: &str,
+    meta: &Meta,
+    list: &[Q],
+    context: Ctx,
+    state: State,
+) -> (Doc, State) {
     if let Some((doc, state)) = maybe_sigil_to_algebra(fun, meta, list, &state) {
         return (doc, state);
     }
@@ -515,19 +579,38 @@ fn local_or_operator_to_algebra(fun: &str, meta: &Meta, list: &[Q], context: Ctx
 }
 
 /// `maybe_unary_op_to_algebra/5`: `with [arg] <- args, {_, _} <- Code.Identifier.unary_op(fun)`.
-fn maybe_unary_op_to_algebra(fun: &str, list: &[Q], context: Ctx, state: &State) -> Option<(Doc, State)> {
+fn maybe_unary_op_to_algebra(
+    fun: &str,
+    list: &[Q],
+    context: Ctx,
+    state: &State,
+) -> Option<(Doc, State)> {
     match list {
-        [arg] if unary_op_info(fun).is_some() => Some(unary_op_to_algebra(fun, arg, context, state.clone())),
+        [arg] if unary_op_info(fun).is_some() => {
+            Some(unary_op_to_algebra(fun, arg, context, state.clone()))
+        }
         _ => None,
     }
 }
 
 /// `maybe_binary_op_to_algebra/5`: `with [left, right] <- args, {_, _} <- augmented_binary_op(fun)`.
-fn maybe_binary_op_to_algebra(fun: &str, meta: &Meta, list: &[Q], context: Ctx, state: &State) -> Option<(Doc, State)> {
+fn maybe_binary_op_to_algebra(
+    fun: &str,
+    meta: &Meta,
+    list: &[Q],
+    context: Ctx,
+    state: &State,
+) -> Option<(Doc, State)> {
     match list {
-        [left, right] if augmented_binary_op(fun).is_some() => {
-            Some(binary_op_to_algebra(fun, fun, meta, left, right, context, state.clone()))
-        }
+        [left, right] if augmented_binary_op(fun).is_some() => Some(binary_op_to_algebra(
+            fun,
+            fun,
+            meta,
+            left,
+            right,
+            context,
+            state.clone(),
+        )),
         _ => None,
     }
 }
@@ -557,7 +640,11 @@ fn pair_to_algebra(left_arg: &Q, right_arg: &Q, context: Ctx, state: State) -> (
 /// The key of a keyword pair: `foo:` or `"foo bar":`, with the key formatted as an atom.
 fn keyword_key_doc(left_arg: &Q, state: State) -> (Doc, State) {
     match left_arg {
-        Q::Node { form, args: Args::List(list), .. } if is_atom(form, "__block__") => {
+        Q::Node {
+            form,
+            args: Args::List(list),
+            ..
+        } if is_atom(form, "__block__") => {
             let atom = match list.as_slice() {
                 [Q::Atom(atom)] => atom,
                 _ => unreachable!("keyword keys are literal atoms"),
@@ -565,9 +652,15 @@ fn keyword_key_doc(left_arg: &Q, state: State) -> (Doc, State) {
             let formatted = inspect_atom_key(atom);
             (colored(string(&formatted), "atom", &state), state)
         }
-        Q::Node { args: Args::List(list), .. } => {
+        Q::Node {
+            args: Args::List(list),
+            ..
+        } => {
             let entries = match list.as_slice() {
-                [Q::Node { args: Args::List(entries), .. }, _] => entries.clone(),
+                [Q::Node {
+                    args: Args::List(entries),
+                    ..
+                }, _] => entries.clone(),
                 _ => unreachable!("interpolated keyword keys are binary_to_atom calls"),
             };
             interpolation_to_algebra(&entries, "\"", state, "\"", "\":")
@@ -576,11 +669,13 @@ fn keyword_key_doc(left_arg: &Q, state: State) -> (Doc, State) {
     }
 }
 
-
 /// `color_doc/3` with the state's syntax colors.
 pub fn colored(doc: Doc, key: &str, state: &State) -> Doc {
-    let colors: Vec<(&str, &str)> =
-        state.syntax_colors.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+    let colors: Vec<(&str, &str)> = state
+        .syntax_colors
+        .iter()
+        .map(|(k, v)| (k.as_str(), v.as_str()))
+        .collect();
     color_doc(doc, key, &colors)
 }
 
@@ -607,10 +702,18 @@ pub fn keyword(items: &[Q]) -> bool {
 /// `keyword_key?/1`.
 pub fn keyword_key(q: &Q) -> bool {
     match q {
-        Q::Node { form, meta, args: Args::List(list) } if is_atom(form, "__block__") => {
+        Q::Node {
+            form,
+            meta,
+            args: Args::List(list),
+        } if is_atom(form, "__block__") => {
             matches!(list.as_slice(), [Q::Atom(_)]) && meta.atom("format") == Some("keyword")
         }
-        Q::Node { form, meta, args: Args::List(list) } => {
+        Q::Node {
+            form,
+            meta,
+            args: Args::List(list),
+        } => {
             remote_is(form, "erlang", "binary_to_atom")
                 && list.len() == 2
                 && meta.atom("format") == Some("keyword")
@@ -626,7 +729,10 @@ fn remote_is(form: &Q, module: &str, fun: &str) -> bool {
 /// `with_next_break_fits/3`.
 pub fn with_next_break_fits(condition: bool, doc: Doc, fun: impl FnOnce(Doc) -> Doc) -> Doc {
     if condition {
-        group_with(fun(group_with(doc, GroupMode::Optimistic)), GroupMode::Pessimistic)
+        group_with(
+            fun(group_with(doc, GroupMode::Optimistic)),
+            GroupMode::Pessimistic,
+        )
     } else {
         group(fun(group(doc)))
     }
@@ -636,8 +742,16 @@ pub fn with_next_break_fits(condition: bool, doc: Doc, fun: impl FnOnce(Doc) -> 
 pub fn next_break_fits(q: &Q, state: &State) -> bool {
     match q {
         // {:{}, meta, args}
-        Q::Node { form, meta, args: Args::List(_) } if is_atom(form, "{}") => eol_or_comments(meta, state),
-        Q::Node { form, meta, args: Args::List(list) } if is_atom(form, "__block__") => match list.as_slice() {
+        Q::Node {
+            form,
+            meta,
+            args: Args::List(_),
+        } if is_atom(form, "{}") => eol_or_comments(meta, state),
+        Q::Node {
+            form,
+            meta,
+            args: Args::List(list),
+        } if is_atom(form, "__block__") => match list.as_slice() {
             // {:__block__, meta, [{left, right}]}
             [Q::Tuple2(_, _)] => eol_or_comments(meta, state),
             // {:__block__, meta, [string]} when is_binary(string)
@@ -647,28 +761,47 @@ pub fn next_break_fits(q: &Q, state: &State) -> bool {
             _ => false,
         },
         // {:<<>>, meta, [_ | _] = entries}
-        Q::Node { form, meta, args: Args::List(list) } if is_atom(form, "<<>>") && !list.is_empty() => {
-            meta.str("delimiter") == Some("\"\"\"") || (!interpolated(list) && eol_or_comments(meta, state))
+        Q::Node {
+            form,
+            meta,
+            args: Args::List(list),
+        } if is_atom(form, "<<>>") && !list.is_empty() => {
+            meta.str("delimiter") == Some("\"\"\"")
+                || (!interpolated(list) && eol_or_comments(meta, state))
         }
         // {{:., _, [List, :to_charlist]}, meta, [[_ | _]]}
-        Q::Node { form, meta, args: Args::List(list) }
-            if remote_is(form, "List", "to_charlist")
-                && matches!(list.as_slice(), [Q::List(items)] if !items.is_empty()) =>
+        Q::Node {
+            form,
+            meta,
+            args: Args::List(list),
+        } if remote_is(form, "List", "to_charlist")
+            && matches!(list.as_slice(), [Q::List(items)] if !items.is_empty()) =>
         {
             meta.str("delimiter") == Some("'''")
         }
         // {{:., _, [_left, :{}]}, _, _}
-        Q::Node { form, .. } if matches!(remote_parts(form), Some((_, f)) if is_atom(f, "{}")) => true,
+        Q::Node { form, .. } if matches!(remote_parts(form), Some((_, f)) if is_atom(f, "{}")) => {
+            true
+        }
         // {form, _, [_ | _]} when form in [:fn, :%{}, :%]
-        Q::Node { form, args: Args::List(list), .. }
-            if !list.is_empty() && (is_atom(form, "fn") || is_atom(form, "%{}") || is_atom(form, "%")) =>
+        Q::Node {
+            form,
+            args: Args::List(list),
+            ..
+        } if !list.is_empty()
+            && (is_atom(form, "fn") || is_atom(form, "%{}") || is_atom(form, "%")) =>
         {
             true
         }
         // {fun, meta, args} when is_atom(fun) and is_list(args)
-        Q::Node { form, meta, args: Args::List(_) } => match form.as_ref() {
+        Q::Node {
+            form,
+            meta,
+            args: Args::List(_),
+        } => match form.as_ref() {
             Q::Atom(fun) => {
-                matches!(meta.str("delimiter"), Some("\"\"\"") | Some("'''")) && fun.starts_with("sigil_")
+                matches!(meta.str("delimiter"), Some("\"\"\"") | Some("'''"))
+                    && fun.starts_with("sigil_")
             }
             _ => false,
         },
@@ -725,7 +858,11 @@ pub fn force_keyword(doc: Doc, arg: &Q) -> Doc {
 
 /// `nest_by_length/2`: nests by the grapheme count, as `String.length/1` measures it.
 pub fn nest_by_length(doc: Doc, text: &str) -> Doc {
-    nest(doc, Nesting::Level(text.graphemes(true).count()), NestMode::Always)
+    nest(
+        doc,
+        Nesting::Level(text.graphemes(true).count()),
+        NestMode::Always,
+    )
 }
 
 /// `left_op_context/1`.
@@ -751,12 +888,20 @@ pub fn force_many_args_or_operand(context: Ctx, choice: Ctx) -> Ctx {
 
 /// `wrap_in_parens/1`.
 pub fn wrap_in_parens(doc: Doc) -> Doc {
-    concat(concat(string("("), nest(doc, Nesting::Cursor, NestMode::Always)), string(")"))
+    concat(
+        concat(string("("), nest(doc, Nesting::Cursor, NestMode::Always)),
+        string(")"),
+    )
 }
 
 /// `wrap_in_parens_if_operator/2`.
 pub fn wrap_in_parens_if_operator(doc: Doc, quoted: &Q) -> Doc {
-    if let Q::Node { form, args: Args::List(list), .. } = quoted {
+    if let Q::Node {
+        form,
+        args: Args::List(list),
+        ..
+    } = quoted
+    {
         if is_atom(form, "__block__") && list.len() == 1 {
             return wrap_in_parens_if_operator(doc, &list[0]);
         }
@@ -770,7 +915,11 @@ pub fn wrap_in_parens_if_operator(doc: Doc, quoted: &Q) -> Doc {
 
 /// `wrap_in_parens_if_binary_operator/2`.
 pub fn wrap_in_parens_if_binary_operator(doc: Doc, quoted: &Q) -> Doc {
-    if binary_operator(quoted) { wrap_in_parens(doc) } else { doc }
+    if binary_operator(quoted) {
+        wrap_in_parens(doc)
+    } else {
+        doc
+    }
 }
 
 /// `operator?/1`.
@@ -781,7 +930,11 @@ pub fn operator(quoted: &Q) -> bool {
 /// `binary_operator?/1`.
 pub fn binary_operator(quoted: &Q) -> bool {
     match quoted {
-        Q::Node { form, args: Args::List(list), .. } => match (form.as_ref(), list.len()) {
+        Q::Node {
+            form,
+            args: Args::List(list),
+            ..
+        } => match (form.as_ref(), list.len()) {
             (Q::Atom(op), 3) if op == ".." || op == "..//" => true,
             (Q::Atom(op), 2) => augmented_binary_op(op).is_some(),
             _ => false,
@@ -793,7 +946,11 @@ pub fn binary_operator(quoted: &Q) -> bool {
 /// `unary_operator?/1`.
 pub fn unary_operator(quoted: &Q) -> bool {
     match quoted {
-        Q::Node { form, args: Args::List(list), .. } if list.len() == 1 => match form.as_ref() {
+        Q::Node {
+            form,
+            args: Args::List(list),
+            ..
+        } if list.len() == 1 => match form.as_ref() {
             Q::Atom(op) => unary_op_info(op).is_some(),
             _ => false,
         },
@@ -804,10 +961,18 @@ pub fn unary_operator(quoted: &Q) -> bool {
 /// `module_attribute_read?/1`.
 pub fn module_attribute_read(quoted: &Q) -> bool {
     match quoted {
-        Q::Node { form, args: Args::List(list), .. } if is_atom(form, "@") && list.len() == 1 => {
+        Q::Node {
+            form,
+            args: Args::List(list),
+            ..
+        } if is_atom(form, "@") && list.len() == 1 => {
             match &list[0] {
                 // `@@` is the variable `@`, which is not a read of a variable, so it falls to `at_variable?/1`.
-                Q::Node { form: var, args: Args::Context(_), .. } if !is_atom(var, "@") => match var.as_ref() {
+                Q::Node {
+                    form: var,
+                    args: Args::Context(_),
+                    ..
+                } if !is_atom(var, "@") => match var.as_ref() {
                     Q::Atom(name) => classify_atom(name) == AtomClass::Identifier,
                     _ => false,
                 },
@@ -821,10 +986,16 @@ pub fn module_attribute_read(quoted: &Q) -> bool {
 /// `at_variable?/1`.
 fn at_variable(quoted: &Q) -> bool {
     match quoted {
-        Q::Node { form, args: Args::Context(_), .. } => is_atom(form, "@"),
-        Q::Node { form, args: Args::List(list), .. } if is_atom(form, "@") && list.len() == 1 => {
-            at_variable(&list[0])
-        }
+        Q::Node {
+            form,
+            args: Args::Context(_),
+            ..
+        } => is_atom(form, "@"),
+        Q::Node {
+            form,
+            args: Args::List(list),
+            ..
+        } if is_atom(form, "@") && list.len() == 1 => at_variable(&list[0]),
         _ => false,
     }
 }
@@ -835,7 +1006,11 @@ pub fn integer_capture(quoted: &Q) -> bool {
 }
 
 /// `many_args_to_algebra/3`.
-pub fn many_args_to_algebra(args: &[Q], state: State, mut fun: impl FnMut(&Q, State) -> (Doc, State)) -> (Doc, State) {
+pub fn many_args_to_algebra(
+    args: &[Q],
+    state: State,
+    mut fun: impl FnMut(&Q, State) -> (Doc, State),
+) -> (Doc, State) {
     let Some((first, rest)) = args.split_first() else {
         return (empty(), state);
     };
@@ -855,7 +1030,11 @@ pub fn surround(left: Doc, doc: Doc, right: Doc) -> Doc {
     if doc == empty() {
         concat(left, right)
     } else {
-        group(glue(nest(glue(left, "", doc), Nesting::Level(2), NestMode::Break), "", right))
+        group(glue(
+            nest(glue(left, "", doc), Nesting::Level(2), NestMode::Break),
+            "",
+            right,
+        ))
     }
 }
 
@@ -892,16 +1071,27 @@ pub fn join_doc(join: Join) -> Doc {
 fn unless_migration(form: &Q, meta: &Meta, list: &[Q]) -> Option<Q> {
     let Q::Atom(name) = form else { return None };
     match (name.as_str(), list) {
-        ("unless", [condition, block]) => {
-            Some(Q::node("if", meta.clone(), vec![negate_condition(condition), block.clone()]))
-        }
-        ("|>", [left, Q::Node { form: unless, meta: meta2, args: Args::List(rhs) }])
-            if is_atom(unless, "unless") && rhs.len() == 1 =>
-        {
+        ("unless", [condition, block]) => Some(Q::node(
+            "if",
+            meta.clone(),
+            vec![negate_condition(condition), block.clone()],
+        )),
+        (
+            "|>",
+            [left, Q::Node {
+                form: unless,
+                meta: meta2,
+                args: Args::List(rhs),
+            }],
+        ) if is_atom(unless, "unless") && rhs.len() == 1 => {
             let if_call = Q::node("if", meta2.clone(), vec![rhs[0].clone()]);
             let negated = if matches!(left, Q::Node { form, .. } if is_atom(form, "|>")) {
                 let kernel_bang = Q::Node {
-                    form: Box::new(Q::node(".", Meta::default(), vec![Q::Atom("Elixir.Kernel".into()), Q::Atom("!".into())])),
+                    form: Box::new(Q::node(
+                        ".",
+                        Meta::default(),
+                        vec![Q::Atom("Elixir.Kernel".into()), Q::Atom("!".into())],
+                    )),
                     meta: Meta(vec![("closing".into(), MetaValue::Kw(Meta::default()))]),
                     args: Args::List(Vec::new()),
                 };
@@ -923,14 +1113,34 @@ fn defmacro_unless(form: &Q, list: &[Q]) -> bool {
 
 const BOOL_OPERATORS: &[&str] = &[">", ">=", "<", "<=", "in"];
 const GUARDS: &[&str] = &[
-    "is_atom", "is_boolean", "is_nil", "is_number", "is_integer", "is_float", "is_binary", "is_map", "is_struct",
-    "is_non_struct_map", "is_exception", "is_list", "is_tuple", "is_function", "is_reference", "is_pid", "is_port",
+    "is_atom",
+    "is_boolean",
+    "is_nil",
+    "is_number",
+    "is_integer",
+    "is_float",
+    "is_binary",
+    "is_map",
+    "is_struct",
+    "is_non_struct_map",
+    "is_exception",
+    "is_list",
+    "is_tuple",
+    "is_function",
+    "is_reference",
+    "is_pid",
+    "is_port",
 ];
 
 /// `negate_condition/1`: the condition of an `unless` written as its negation.
 fn negate_condition(condition: &Q) -> Q {
     let not = |q: &Q| Q::node("not", Meta::default(), vec![q.clone()]);
-    if let Q::Node { form, meta, args: Args::List(list) } = condition {
+    if let Q::Node {
+        form,
+        meta,
+        args: Args::List(list),
+    } = condition
+    {
         if let Q::Atom(name) = form.as_ref() {
             let name = atom_name_stripped(name);
             match (name, list.as_slice()) {

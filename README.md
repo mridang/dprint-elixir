@@ -1,26 +1,24 @@
 # dprint-plugin-elixir
 
-A [dprint](https://dprint.dev) plugin that formats Elixir source files the way `mix format` does. The goal is byte-for-byte identical output to the Elixir formatter in the Elixir release it tracks, so a project can switch to dprint without its files changing.
+A [dprint](https://dprint.dev) plugin that formats Elixir source files the way `mix format` does. The goal is byte-for-byte identical output to the Elixir formatter in Elixir 1.20.5, the release this plugin tracks. A project can switch to dprint without its files changing.
 
 The plugin handles files with the `.ex` and `.exs` extensions. Files with the `.heex` extension are not handled, since the HTML-embedded templates need a separate formatter.
 
 ## Installing
 
-Build the WebAssembly plugin from this repository with the toolchain in `devbox.json`:
-
-```sh
-devbox run -- cargo build --release --target wasm32-unknown-unknown
-```
-
-The plugin is written to `target/wasm32-unknown-unknown/release/dprint_plugin_elixir.wasm`. Host that file somewhere dprint can reach, or keep it beside the project, and add its location to the `plugins` list of `dprint.json`. dprint asks for a checksum of a remote plugin, which it prints the first time it is run with the file.
+Each release publishes the WebAssembly plugin as a release asset named `elixir.wasm`. Add its download URL to the `plugins` list of `dprint.json`, replacing `<version>` with the release tag. Tags carry a `v` prefix, so the release 1.0.0 is tagged `v1.0.0`. The options described in the next section go under the `elixir` key of the same file.
 
 ```json
 {
   "plugins": [
-    "./plugins/dprint_plugin_elixir.wasm"
+    "https://github.com/mridang/dprint-elixir/releases/download/v<version>/elixir.wasm"
   ]
 }
 ```
+
+dprint asks for a checksum of a remote plugin, which it prints the first time it is run with the file. The release page lists every version at https://github.com/mridang/dprint-elixir/releases.
+
+To build the plugin from source, run `make build` with the Rust toolchain pinned in `rust-toolchain.toml`. The build writes the plugin to `build/elixir.wasm`, and you can point the `plugins` list at that file with a relative path.
 
 ## Configuration
 
@@ -46,8 +44,8 @@ An example that matches a project with a `.formatter.exs` listing two local call
 
 ## Behaviour on errors
 
-A file that Elixir would not parse is an error, and the plugin reports it and leaves the file unchanged. Invalid UTF-8 is also an error, so the plugin never writes replacement characters into a file. The plugin formats a whole file only: a range format request is ignored.
+A file that Elixir cannot parse is an error, and the plugin reports it and leaves the file unchanged. Invalid UTF-8 is also an error, so the plugin never writes replacement characters into a file. The plugin formats a whole file only: a range format request is ignored.
 
 ## Development
 
-The tests need the Rust toolchain in `devbox.json`. Run `devbox run -- cargo test` for the unit and fixture tests. The corpus test compares against the output of `mix format` for a directory of files, and runs only when the `ORACLE_DIR` environment variable points at that directory. Set `ORACLE_WIDTH` and `ORACLE_EXPECTED` to choose the line width and the expected-output directory.
+The tests need the Rust toolchain pinned in `rust-toolchain.toml`. Run `make test` for the unit and fixture tests, `make lint` to format the code and run clippy, and `make build` to produce `build/elixir.wasm`. The corpus test compares the plugin with the output of `mix format` for a directory of files. To run it, set the `ORACLE_DIR` environment variable to that directory. Set `ORACLE_WIDTH` and `ORACLE_EXPECTED` to choose the line width and the expected-output directory.

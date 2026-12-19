@@ -61,7 +61,11 @@ fn collect(n: Node, src: &str, edits: &mut Vec<Edit>) {
         "dot" if n.child_by_field_name("right").is_none() => {
             // A name ending in `?` or `!` cannot take the `_` that stands for the dot.
             let left_is_name = n.child_by_field_name("left").is_some_and(|l| {
-                l.kind() == "identifier" && src.as_bytes().get(l.end_byte() - 1).is_some_and(|b| b.is_ascii_alphanumeric() || *b == b'_')
+                l.kind() == "identifier"
+                    && src
+                        .as_bytes()
+                        .get(l.end_byte() - 1)
+                        .is_some_and(|b| b.is_ascii_alphanumeric() || *b == b'_')
             });
             if let (true, Some(op)) = (left_is_name, n.child_by_field_name("operator")) {
                 if src.as_bytes().get(op.end_byte()) == Some(&b'(') {
@@ -75,7 +79,11 @@ fn collect(n: Node, src: &str, edits: &mut Vec<Edit>) {
         }
         // `@` as a bare name before an operator: the `@` just before the operator in the error.
         "operator_identifier" if parent_is_error => {
-            if let Some(at) = src[..n.start_byte()].trim_end_matches([' ', '\t']).len().checked_sub(1) {
+            if let Some(at) = src[..n.start_byte()]
+                .trim_end_matches([' ', '\t'])
+                .len()
+                .checked_sub(1)
+            {
                 if src.as_bytes()[at] == b'@' {
                     edits.push((at, "@".to_string(), "a".to_string()));
                 }
@@ -84,13 +92,21 @@ fn collect(n: Node, src: &str, edits: &mut Vec<Edit>) {
         // `\\` in a sigil body: the grammar reads the backslash as an escape of what follows, so a
         // sigil such as `~S[:\\]` runs on past its closing delimiter. The pair is read back from the source.
         "sigil" => {
-            let start = n.child_by_field_name("quoted_start").map_or(n.start_byte(), |d| d.end_byte());
-            let end = n.child_by_field_name("quoted_end").filter(|e| !e.is_missing()).map_or(n.end_byte(), |e| e.start_byte());
+            let start = n
+                .child_by_field_name("quoted_start")
+                .map_or(n.start_byte(), |d| d.end_byte());
+            let end = n
+                .child_by_field_name("quoted_end")
+                .filter(|e| !e.is_missing())
+                .map_or(n.end_byte(), |e| e.start_byte());
             backslash_pairs(src, start, end, edits);
         }
         // A sigil the grammar leaves in an error: its body starts after the sigil name and the opening delimiter.
         "ERROR" if children(n).iter().any(|c| c.kind() == "sigil_name") => {
-            let name = children(n).into_iter().find(|c| c.kind() == "sigil_name").expect("checked above");
+            let name = children(n)
+                .into_iter()
+                .find(|c| c.kind() == "sigil_name")
+                .expect("checked above");
             backslash_pairs(src, name.end_byte() + 1, n.end_byte(), edits);
         }
         // `in` read as the operator in the middle of a name, as in `invalid`: the keyword has no end
@@ -98,7 +114,9 @@ fn collect(n: Node, src: &str, edits: &mut Vec<Edit>) {
         "binary_operator" => {
             if let Some(op) = n.child_by_field_name("operator") {
                 let after = src.as_bytes().get(op.end_byte());
-                if &src[op.byte_range()] == "in" && after.is_some_and(|b| b.is_ascii_alphanumeric() || *b == b'_') {
+                if &src[op.byte_range()] == "in"
+                    && after.is_some_and(|b| b.is_ascii_alphanumeric() || *b == b'_')
+                {
                     edits.push((op.start_byte(), "in".to_string(), "__".to_string()));
                 }
             }
@@ -113,7 +131,12 @@ fn collect(n: Node, src: &str, edits: &mut Vec<Edit>) {
                 if name_len > 0 && !text.contains('#') {
                     let breaks = text.bytes().filter(|b| *b == b'\n').count();
                     let spaces = text.len() - name_len - breaks;
-                    let replacement = format!("{}{}{}", "A".repeat(name_len), " ".repeat(spaces), "\n".repeat(breaks));
+                    let replacement = format!(
+                        "{}{}{}",
+                        "A".repeat(name_len),
+                        " ".repeat(spaces),
+                        "\n".repeat(breaks)
+                    );
                     edits.push((start, text.to_string(), replacement));
                 }
             }
@@ -121,7 +144,10 @@ fn collect(n: Node, src: &str, edits: &mut Vec<Edit>) {
         // `expr[key: value]`: the brackets of an access whose key does not parse.
         "access_call" if n.has_error() => {
             let kids = children(n);
-            if let (Some(open), Some(close)) = (kids.iter().find(|c| c.kind() == "["), kids.iter().rev().find(|c| c.kind() == "]")) {
+            if let (Some(open), Some(close)) = (
+                kids.iter().find(|c| c.kind() == "["),
+                kids.iter().rev().find(|c| c.kind() == "]"),
+            ) {
                 edits.push((open.start_byte(), "[".to_string(), "(".to_string()));
                 edits.push((close.start_byte(), "]".to_string(), ")".to_string()));
             }
@@ -137,7 +163,9 @@ fn collect(n: Node, src: &str, edits: &mut Vec<Edit>) {
 /// Every `\\` pair in `src[start..end]`.
 fn backslash_pairs(src: &str, start: usize, end: usize, edits: &mut Vec<Edit>) {
     // The bounds of an error span need not fall on character boundaries.
-    let Some(body) = src.get(start..end.max(start)) else { return };
+    let Some(body) = src.get(start..end.max(start)) else {
+        return;
+    };
     let mut i = 0;
     while let Some(found) = body[i..].find("\\\\") {
         edits.push((start + i + found, "\\\\".to_string(), "aa".to_string()));
@@ -164,7 +192,9 @@ mod tests {
 
     fn rewritten(src: &str) -> Option<String> {
         let mut parser = tree_sitter::Parser::new();
-        parser.set_language(&tree_sitter_elixir::LANGUAGE.into()).unwrap();
+        parser
+            .set_language(&tree_sitter_elixir::LANGUAGE.into())
+            .unwrap();
         let tree = parser.parse(src, None).unwrap();
         recover(src, &tree).map(|(out, _)| out)
     }
@@ -181,7 +211,10 @@ mod tests {
 
     #[test]
     fn dot_of_an_anonymous_call_is_rewritten_to_an_underscore() {
-        assert_eq!(rewritten("callback.(a, b) do :ok end").as_deref(), Some("callback_(a, b) do :ok end"));
+        assert_eq!(
+            rewritten("callback.(a, b) do :ok end").as_deref(),
+            Some("callback_(a, b) do :ok end")
+        );
     }
 
     #[test]
@@ -192,7 +225,10 @@ mod tests {
     #[test]
     fn struct_name_that_is_not_an_alias_is_rewritten_to_aliases() {
         assert_eq!(rewritten("x = %1{}").as_deref(), Some("x = %A{}"));
-        assert_eq!(rewritten("x = %(\n  a\n){}").as_deref(), Some("x = %AAA  \n\n{}"));
+        assert_eq!(
+            rewritten("x = %(\n  a\n){}").as_deref(),
+            Some("x = %AAA  \n\n{}")
+        );
     }
 
     #[test]

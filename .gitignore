@@ -6,3 +6,5 @@ tmp
 .devbox
 devbox.json
 devbox.lock
+build
+*.wasm

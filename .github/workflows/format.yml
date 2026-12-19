@@ -1,0 +1,29 @@
+name: Format Code
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CFLAGS_wasm32_unknown_unknown: -I${{ github.workspace }}/sysroot
+
+jobs:
+  code-formatting:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Runner Common Setup
+        uses: mridang/action-runner-common@v1
+
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v2
+
+      - name: Check rustfmt
+        run: cargo fmt --all --check

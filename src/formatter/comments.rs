@@ -27,12 +27,16 @@ pub fn line_of(meta: &Meta) -> i64 {
 
 /// `closing_line(meta)`: the line of the closing token, or `@min_line`.
 pub fn closing_line(meta: &Meta) -> i64 {
-    meta.kw("closing").and_then(|closing| closing.int("line")).unwrap_or(MIN_LINE)
+    meta.kw("closing")
+        .and_then(|closing| closing.int("line"))
+        .unwrap_or(MIN_LINE)
 }
 
 /// `end_line(meta)`: the line of the `end` keyword of a do block, or `@min_line`.
 pub fn end_line(meta: &Meta) -> i64 {
-    meta.kw("end").and_then(|end| end.int("line")).unwrap_or(MIN_LINE)
+    meta.kw("end")
+        .and_then(|end| end.int("line"))
+        .unwrap_or(MIN_LINE)
 }
 
 /// `traverse_line/2`: the lowest and highest line in a quoted expression, starting from `acc`.
@@ -74,7 +78,10 @@ impl Lines for Operand {
 
 /// `to_algebra/2`: formats the comments and sets them in the state, then formats the block.
 pub fn to_algebra(quoted: &Q, comments: &[Comment], state: State) -> Doc {
-    let state = State { comments: format_comments(comments), ..state };
+    let state = State {
+        comments: format_comments(comments),
+        ..state
+    };
     block_to_algebra(quoted, MIN_LINE, MAX_LINE, state).0
 }
 
@@ -121,19 +128,29 @@ fn gather_comments(comments: Vec<FComment>) -> Vec<FComment> {
         let head = comments[index].clone();
         index += 1;
         if head.previous_eol_count == 0 {
-            out.push(FComment { previous_eol_count: 2, ..head });
+            out.push(FComment {
+                previous_eol_count: 2,
+                ..head
+            });
             continue;
         }
         let mut line = head.line + 1;
         let mut next_eol_count = head.next_eol_count;
         let mut doc = head.text.clone();
-        while index < comments.len() && comments[index].line == line && comments[index].previous_eol_count != 0 {
+        while index < comments.len()
+            && comments[index].line == line
+            && comments[index].previous_eol_count != 0
+        {
             next_eol_count = comments[index].next_eol_count;
             doc = line_between(doc, comments[index].text.clone());
             line += 1;
             index += 1;
         }
-        out.push(FComment { next_eol_count, text: doc, ..head });
+        out.push(FComment {
+            next_eol_count,
+            text: doc,
+            ..head
+        });
     }
     out
 }
@@ -149,7 +166,11 @@ pub fn quoted_to_algebra_with_comments<T: Lines>(
     mut fun: impl FnMut(&T, &[T], State) -> (Item, State),
 ) -> (Vec<Doc>, bool, State) {
     // Comments before the range belong to the caller: they are put back after this range.
-    let split = state.comments.iter().take_while(|comment| comment.line <= min_line).count();
+    let split = state
+        .comments
+        .iter()
+        .take_while(|comment| comment.line <= min_line)
+        .count();
     let rest = state.comments.split_off(split);
     let pre_comments = std::mem::replace(&mut state.comments, rest);
 
@@ -201,16 +222,34 @@ fn each_quoted_to_algebra_with_comments<T: Lines>(
         extract_comments_before(doc_start, &mut acc, &mut state.comments, &mut comments_flag);
         let (doc_triplet, next) = fun(arg, rest, state);
         state = next;
-        extract_comments_trailing(doc_start, doc_end, &mut acc, &mut state.comments, &mut comments_flag);
-        acc.push(adjust_trailing_newlines(doc_triplet, doc_end, &state.comments));
+        extract_comments_trailing(
+            doc_start,
+            doc_end,
+            &mut acc,
+            &mut state.comments,
+            &mut comments_flag,
+        );
+        acc.push(adjust_trailing_newlines(
+            doc_triplet,
+            doc_end,
+            &state.comments,
+        ));
     }
     extract_comments_before(max_line, &mut acc, &mut state.comments, &mut comments_flag);
     (acc, comments_flag, state)
 }
 
 /// `extract_comments_before/4`: emits the comments that start before `max`.
-fn extract_comments_before(max: i64, acc: &mut Vec<Item>, comments: &mut Vec<FComment>, comments_flag: &mut bool) {
-    let count = comments.iter().take_while(|comment| comment.line < max).count();
+fn extract_comments_before(
+    max: i64,
+    acc: &mut Vec<Item>,
+    comments: &mut Vec<FComment>,
+    comments_flag: &mut bool,
+) {
+    let count = comments
+        .iter()
+        .take_while(|comment| comment.line < max)
+        .count();
     if count > 0 {
         *comments_flag = true;
     }
@@ -237,7 +276,10 @@ fn extract_comments_trailing(
     comments: &mut Vec<FComment>,
     comments_flag: &mut bool,
 ) {
-    let count = comments.iter().take_while(|comment| comment.line >= min && comment.line <= max).count();
+    let count = comments
+        .iter()
+        .take_while(|comment| comment.line >= min && comment.line <= max)
+        .count();
     if count > 0 {
         *comments_flag = true;
     }
@@ -261,8 +303,16 @@ pub fn merge_algebra_with_comments(items: &[Item]) -> Vec<Doc> {
     let mut out = Vec::with_capacity(items.len());
     let mut left = empty();
     for (index, (doc, next_line, newlines)) in items.iter().enumerate() {
-        let right = if *newlines >= 2 { line() } else { next_line.clone() };
-        let mut doc = if left != empty() { concat(left.clone(), doc.clone()) } else { doc.clone() };
+        let right = if *newlines >= 2 {
+            line()
+        } else {
+            next_line.clone()
+        };
+        let mut doc = if left != empty() {
+            concat(left.clone(), doc.clone())
+        } else {
+            doc.clone()
+        };
         if index + 1 < items.len() && right != empty() {
             doc = concat(doc, concat(collapse_lines(2), right.clone()));
         }
@@ -284,5 +334,8 @@ pub fn eol_or_comments(meta: &Meta, state: &State) -> bool {
     }
     let min_line = line_of(meta);
     let max_line = closing_line(meta);
-    state.comments.iter().any(|comment| comment.line > min_line && comment.line < max_line)
+    state
+        .comments
+        .iter()
+        .any(|comment| comment.line > min_line && comment.line < max_line)
 }
