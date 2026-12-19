@@ -159,6 +159,13 @@ pub fn to_quoted(ast: &Ast) -> Res<Q> {
     expr(ast)
 }
 
+/// Parses `src` with the tree-sitter front end and returns the quoted form with its comments, the
+/// shape `Code.format_string!/2` hands to the formatter.
+pub fn parse_quoted(src: &str) -> Res<(Q, Vec<Comment>)> {
+    let (ast, comments) = crate::ast::parse(src)?;
+    Ok((to_quoted(&ast)?, to_comments(&comments)))
+}
+
 /// Comments in the shape `Code.Formatter` reads: line, column, previous_eol_count,
 /// next_eol_count and text. The typed AST already computes the eol counts the way
 /// `Code.string_to_quoted_with_comments/2` does, so this is a copy. Placement is `attach_comments`.

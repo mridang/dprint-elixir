@@ -70,7 +70,7 @@ pub fn parse_local(entry: &str) -> Option<(String, Arity)> {
 
 /// `Code.format_string!/2`: the formatted source without a trailing newline.
 pub fn format_string_with(src: &str, options: &Options) -> Result<String, String> {
-    let (quoted, comments) = crate::parser::parse(src)?;
+    let (quoted, comments) = crate::convert::parse_quoted(src)?;
     let doc = formatter::to_algebra(&quoted, &comments, options.state());
     Ok(algebra::format(&doc, Some(options.line_width)))
 }
