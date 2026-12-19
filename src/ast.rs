@@ -290,6 +290,36 @@ fn build(src: &str, swaps: Swaps, root: Node) -> Result<(Ast, Vec<Comment>), Str
     Ok((ast, comments))
 }
 
+/// Elixir's `&` binds tighter than the operators that are looser than it (`\\`, `<-`, `when`, `::`,
+/// `|` and `=>`), so `&a \\ &b` is `&a \\ &b` with each capture over its own operand. The grammar
+/// binds the capture over the whole right-hand chain, so the capture is moved over the chain.
+fn capture_of(meta: Meta, operand: Ast) -> Ast {
+    match operand {
+        Ast::Binary { meta: bm, op, left, right } if is_looser_than_capture(&op) => {
+            Ast::Binary { meta: bm, op, left: Box::new(capture_of(meta, *left)), right }
+        }
+        other => Ast::Unary { meta, op: "&".to_string(), operand: Box::new(other) },
+    }
+}
+
+fn is_looser_than_capture(op: &str) -> bool {
+    matches!(op, "\\\\" | "<-" | "when" | "::" | "|" | "=>")
+}
+
+/// `\\` is left-associative: a right operand that is itself a `\\` chain is read as the left one.
+fn left_assoc(ast: Ast) -> Ast {
+    match ast {
+        Ast::Binary { meta, op, left, right } if op == "\\\\" => match *right {
+            Ast::Binary { meta: inner_meta, op: inner_op, left: inner_left, right: inner_right } if inner_op == op => {
+                let head = Ast::Binary { meta, op: op.clone(), left, right: inner_left };
+                left_assoc(Ast::Binary { meta: inner_meta, op: inner_op, left: Box::new(head), right: inner_right })
+            }
+            other => Ast::Binary { meta, op, left, right: Box::new(other) },
+        },
+        other => other,
+    }
+}
+
 /// A capture `&operand` the grammar may have bound tighter than the operators around it. `&1` written
 /// without a space is the argument capture, which binds to the integer.
 fn is_capture(ast: &Ast) -> bool {
@@ -865,6 +895,9 @@ impl<'a> Conv<'a> {
                         right: Box::new(operand),
                     });
                 }
+                if self.text(op) == "&" {
+                    return Ok(capture_of(self.meta(op), operand));
+                }
                 Ast::Unary {
                     meta: self.meta(op),
                     op: self.text(op).to_string(),
@@ -884,12 +917,8 @@ impl<'a> Conv<'a> {
                 if text.starts_with("not") && text.ends_with("in") {
                     meta.last = Some(self.pos(op.end_byte() - 2));
                 }
-                Ast::Binary {
-                    meta,
-                    op: self.text(op).to_string(),
-                    left: Box::new(self.expr(field(n, "left")?)?),
-                    right: Box::new(self.expr(right)?),
-                }
+                let (left, right) = (self.expr(field(n, "left")?)?, self.expr(right)?);
+                left_assoc(Ast::Binary { meta, op: self.text(op).to_string(), left: Box::new(left), right: Box::new(right) })
             }
             "dot" if n.child_by_field_name("right").is_some_and(|r| r.kind() == "tuple") => self.container(n)?,
             "dot" => {
