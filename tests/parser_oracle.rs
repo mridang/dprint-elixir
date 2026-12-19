@@ -2,7 +2,7 @@
 //! of `ORACLE_DIR/input`, using the canonical text in `ORACLE_DIR/ast/<n>.txt`. The canonical
 //! form is length-prefixed, so strings need no escaping. Runs only when `ORACLE_DIR` is set.
 
-use dprint_plugin_elixir::parser;
+use dprint_plugin_elixir::convert;
 use dprint_plugin_elixir::quoted::{Args, Meta, MetaValue, Q};
 use std::fs;
 use std::path::Path;
@@ -55,7 +55,7 @@ fn enc_arg(q: &Q) -> String {
                         .collect();
                     format!("[{}]", parts.join(","))
                 }
-                Args::Context(c) => format!("C{}", format!("A{}", s(c))),
+                Args::Context(c) => format!("CA{}", s(c)),
             };
             format!("({} {} {})", enc_arg(form), enc_meta(meta), args_text)
         }
@@ -66,7 +66,7 @@ fn canon(q: &Q) -> String {
     enc_arg(q)
 }
 
-fn comments_line(comments: &[dprint_plugin_elixir::tokenizer::Comment]) -> String {
+fn comments_line(comments: &[dprint_plugin_elixir::ast::Comment]) -> String {
     let items: Vec<String> = comments
         .iter()
         .map(|c| {
@@ -108,7 +108,7 @@ fn parser_matches_elixir_on_every_oracle_input() {
     for (number, name) in &names {
         let src = fs::read_to_string(dir.join("input").join(name)).expect("oracle input");
         let expected = fs::read_to_string(dir.join("ast").join(format!("{number}.txt"))).expect("oracle ast");
-        let got = match parser::parse(&src) {
+        let got = match convert::parse_quoted(&src) {
             Ok((q, comments)) => format!("{}\nCOMMENTS {}\n", canon(&q), comments_line(&comments)),
             Err(e) => format!("ERROR {e}\n"),
         };
@@ -133,7 +133,7 @@ fn parser_matches_elixir_on_every_oracle_input() {
         *counts.entry(e.chars().take(90).collect::<String>()).or_insert(0) += 1;
     }
     let mut top: Vec<_> = counts.into_iter().collect();
-    top.sort_by(|a, b| b.1.cmp(&a.1));
+    top.sort_by_key(|entry| std::cmp::Reverse(entry.1));
     for (msg, n) in top.iter().take(25) {
         println!("{n:5} {msg}");
     }

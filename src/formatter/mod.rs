@@ -398,11 +398,9 @@ fn node_to_algebra(form: &Q, meta: &Meta, args: &Args, quoted: &Q, context: Ctx,
             return quoted_to_algebra(&rewritten, context, state);
         }
     }
-    if state.migrate_unless {
-        if defmacro_unless(form, list) {
-            let state = State { migrate_unless: false, ..state };
-            return quoted_to_algebra(quoted, context, state);
-        }
+    if state.migrate_unless && defmacro_unless(form, list) {
+        let state = State { migrate_unless: false, ..state };
+        return quoted_to_algebra(quoted, context, state);
     }
 
     // ...

@@ -387,11 +387,12 @@ fn binary_operand_generic(
     // {:&, _, [arg]} when not is_integer(arg) and side == :left, and
     // when not is_integer(arg) and parent_assoc == :left and parent_prec > @ampersand_prec
     if let Q::Node { form, args: Args::List(list), .. } = operand {
-        if is_atom(form, "&") && matches!(list.as_slice(), [arg] if !matches!(arg, Q::Integer(_))) {
-            if side == OperandKind::Left || (parent_assoc == Assoc::Left && parent_prec > AMPERSAND_PREC) {
-                let (doc, state) = quoted_to_algebra(operand, context, state);
-                return (wrap_in_parens(doc), state);
-            }
+        if is_atom(form, "&")
+            && matches!(list.as_slice(), [arg] if !matches!(arg, Q::Integer(_)))
+            && (side == OperandKind::Left || (parent_assoc == Assoc::Left && parent_prec > AMPERSAND_PREC))
+        {
+            let (doc, state) = quoted_to_algebra(operand, context, state);
+            return (wrap_in_parens(doc), state);
         }
     }
 

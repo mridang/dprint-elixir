@@ -11,11 +11,12 @@ use dprint_core::plugins::{
 };
 
 pub mod algebra;
+pub mod ast;
+pub mod convert;
 pub mod format;
 pub mod formatter;
-pub mod parser;
 pub mod quoted;
-pub mod tokenizer;
+pub mod recover;
 
 /// The plugin's resolved configuration: the `.formatter.exs` options `mix format` reads.
 pub type Configuration = format::Options;
@@ -116,7 +117,7 @@ impl SyncPluginHandler<Configuration> for ElixirPluginHandler {
         }
         // Invalid UTF-8 is an error, never silently rewritten with replacement characters.
         let src = std::str::from_utf8(&request.file_bytes).map_err(|e| anyhow!("elixir: invalid UTF-8: {e}"))?;
-        let out = format::format_with(src, &request.config).map_err(|e| anyhow!("elixir: {e}"))?;
+        let out = format::format_with(src, request.config).map_err(|e| anyhow!("elixir: {e}"))?;
         if out == src {
             return Ok(None);
         }

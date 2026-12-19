@@ -137,10 +137,11 @@ fn is_tokenizable_word(name: &str) -> bool {
 }
 
 /// `Macro.inspect_atom(:key, atom)`: the atom as a keyword key, such as `foo:` or `"foo bar":`.
-/// The name is the source text of a quoted atom, so its escapes are already written.
+/// The name is the source text of a quoted atom with only its delimiter unescaped, so the quotes in
+/// it are escaped again here.
 pub fn inspect_atom_key(name: &str) -> String {
     match classify_atom(name) {
-        AtomClass::Alias | AtomClass::Quoted => format!("\"{name}\":"),
+        AtomClass::Alias | AtomClass::Quoted => format!("\"{}\":", name.replace('"', "\\\"")),
         _ => format!("{name}:"),
     }
 }
@@ -315,7 +316,7 @@ pub fn escape_string(text: &str, escape: &str) -> Doc {
         let lines: Vec<String> = text.split('\n').map(str::to_string).collect();
         return heredoc_to_algebra(&lines);
     }
-    let lines: Vec<Doc> = text.split('\n').map(|line| string(line)).collect();
+    let lines: Vec<Doc> = text.split('\n').map(string).collect();
     fold_nested_lines(lines)
 }
 
@@ -418,9 +419,7 @@ pub fn atom_to_algebra(atom: &str, meta: &Meta, state: &State) -> Doc {
 pub fn integer_to_algebra(text: &str, state: &State) -> Doc {
     let formatted = if let Some(rest) = text.strip_prefix("0x") {
         format!("0x{}", rest.to_uppercase())
-    } else if text.starts_with("0b") || text.starts_with("0o") {
-        text.to_string()
-    } else if text.starts_with('?') {
+    } else if text.starts_with("0b") || text.starts_with("0o") || text.starts_with('?') {
         text.to_string()
     } else {
         insert_underscores(text)
