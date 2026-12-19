@@ -3,7 +3,7 @@
 //! comments that fall in its line range. Nothing is attached to the quoted expression.
 
 use super::*;
-use crate::tokenizer::Comment;
+use crate::ast::Comment;
 
 /// `@min_line`.
 pub const MIN_LINE: i64 = 0;

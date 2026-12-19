@@ -473,7 +473,7 @@ fn format_stack<'a>(
                     break;
                 }
                 Doc::Cons(x, y) => {
-                    stack.push(Entry::Item(i, m, &**y));
+                    stack.push(Entry::Item(i, m, y));
                     doc = &**x;
                 }
                 Doc::Color(x, c) => {
@@ -646,7 +646,7 @@ fn fits<'a>(
             (Doc::Nest(x, _, NestMode::Break), _) => cur = Some((i, m, &**x)),
             (Doc::Nest(x, j, _), _) => cur = Some((apply_nesting(i, k, *j), m, &**x)),
             (Doc::Cons(x, y), _) => {
-                extra.push(Entry::Item(i, m, &**y));
+                extra.push(Entry::Item(i, m, y));
                 cur = Some((i, m, &**x));
             }
             (Doc::Group(x, _), _) => {
@@ -917,7 +917,7 @@ mod tests {
             "hello a b\nc\nd"
         );
         assert_eq!(
-            render(glue(group_with(doc.clone(), GroupMode::Optimistic), " ", "c".into()).pipe(|d| group(d)).pipe(|d| glue(d, " ", "d".into())), Some(10)),
+            render(glue(group_with(doc.clone(), GroupMode::Optimistic), " ", "c".into()).pipe(group).pipe(|d| glue(d, " ", "d".into())), Some(10)),
             "hello\na\nb c d"
         );
         assert_eq!(

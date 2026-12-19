@@ -185,8 +185,8 @@ mod tests {
     }
 
     #[test]
-    fn brackets_of_an_access_with_keywords_are_rewritten_to_parens() {
-        assert_eq!(rewritten("expr[foo: bar]").as_deref(), Some("expr(foo: bar)"));
+    fn access_with_keywords_is_read_by_the_grammar_without_recovery() {
+        assert_eq!(rewritten("expr[foo: bar]"), None);
     }
 
     #[test]

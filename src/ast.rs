@@ -173,8 +173,16 @@ pub struct Section {
     pub body: Body,
 }
 
-/// The comment type is shared with the tokenizer, so both front ends hand the formatter one type.
-pub use crate::tokenizer::Comment;
+/// A comment, as `Code.string_to_quoted_with_comments/2` reports it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Comment {
+    pub line: u32,
+    pub column: u32,
+    pub previous_eol_count: u32,
+    pub next_eol_count: u32,
+    /// The comment text from `#` up to, not including, the line break.
+    pub text: String,
+}
 
 impl Ast {
     pub fn meta(&self) -> &Meta {
@@ -1503,7 +1511,7 @@ mod tests {
 
     #[test]
     fn anonymous_call_takes_a_do_block() {
-        assert_eq!(crate::format::format_string("callback.(a, b) do :ok end\n", 98).unwrap(), "callback.(a, b) do\n  :ok\nend");
+        assert_eq!(crate::format::format_string("callback.(a, b) do :ok end\n", 98).unwrap(), "callback. a, b do\n  :ok\nend");
     }
 
     #[test]

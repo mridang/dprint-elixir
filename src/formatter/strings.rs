@@ -316,7 +316,7 @@ pub fn escape_string(text: &str, escape: &str) -> Doc {
         let lines: Vec<String> = text.split('\n').map(str::to_string).collect();
         return heredoc_to_algebra(&lines);
     }
-    let lines: Vec<Doc> = text.split('\n').map(|line| string(line)).collect();
+    let lines: Vec<Doc> = text.split('\n').map(string).collect();
     fold_nested_lines(lines)
 }
 
@@ -419,9 +419,7 @@ pub fn atom_to_algebra(atom: &str, meta: &Meta, state: &State) -> Doc {
 pub fn integer_to_algebra(text: &str, state: &State) -> Doc {
     let formatted = if let Some(rest) = text.strip_prefix("0x") {
         format!("0x{}", rest.to_uppercase())
-    } else if text.starts_with("0b") || text.starts_with("0o") {
-        text.to_string()
-    } else if text.starts_with('?') {
+    } else if text.starts_with("0b") || text.starts_with("0o") || text.starts_with('?') {
         text.to_string()
     } else {
         insert_underscores(text)

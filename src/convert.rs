@@ -1003,7 +1003,7 @@ fn promote_nested_binary_leading(form: &Q, args: &mut Args) {
         return;
     }
     let (moved, kept): (Comments, Comments) = comments.into_iter().partition(|c| {
-        c.previous_eol_count != 0 && column.map_or(true, |col| (c.column as i64) <= col)
+        c.previous_eol_count != 0 && column.is_none_or(|col| (c.column as i64) <= col)
     });
     if moved.is_empty() {
         return;
@@ -1495,7 +1495,7 @@ mod tests {
                 vec![
                     lit(
                         vec![
-                            ("end_of_expression", MetaValue::Kw(m(vec![("line", i(1)), ("column", i(3))]))),
+                            ("end_of_expression", MetaValue::Kw(m(vec![("newlines", i(0)), ("line", i(1)), ("column", i(3))]))),
                             ("token", s("1")),
                             ("line", i(1)),
                             ("column", i(2)),
@@ -1513,7 +1513,7 @@ mod tests {
         let first = Q::var(
             "a",
             m(vec![
-                ("end_of_expression", MetaValue::Kw(m(vec![("line", i(1)), ("column", i(2))]))),
+                ("end_of_expression", MetaValue::Kw(m(vec![("newlines", i(0)), ("line", i(1)), ("column", i(2))]))),
                 ("line", i(1)),
                 ("column", i(1)),
             ]),
@@ -1641,10 +1641,17 @@ mod tests {
 
     #[test]
     fn do_block_with_single_expression_adds_do_and_end() {
-        let pairs = Q::List(vec![t2(
-            lit(vec![("line", i(1)), ("column", i(5))], Q::Atom("do".into())),
-            int("1", 2, 3),
-        )]);
+        let body = lit(
+            vec![
+                ("parens", kw(1, 5)),
+                ("end_of_expression", MetaValue::Kw(m(vec![("newlines", i(1)), ("line", i(2)), ("column", i(4))]))),
+                ("token", s("1")),
+                ("line", i(2)),
+                ("column", i(3)),
+            ],
+            Q::Integer("1".into()),
+        );
+        let pairs = Q::List(vec![t2(lit(vec![("line", i(1)), ("column", i(5))], Q::Atom("do".into())), body)]);
         assert_eq!(
             conv("foo do\n  1\nend"),
             node(
@@ -1662,9 +1669,28 @@ mod tests {
 
     #[test]
     fn do_else_block_adds_one_pair_per_section() {
+        let do_body = lit(
+            vec![
+                ("parens", kw(1, 5)),
+                ("end_of_expression", MetaValue::Kw(m(vec![("newlines", i(1)), ("line", i(2)), ("column", i(4))]))),
+                ("token", s("1")),
+                ("line", i(2)),
+                ("column", i(3)),
+            ],
+            Q::Integer("1".into()),
+        );
+        let else_body = lit(
+            vec![
+                ("end_of_expression", MetaValue::Kw(m(vec![("newlines", i(1)), ("line", i(4)), ("column", i(4))]))),
+                ("token", s("2")),
+                ("line", i(4)),
+                ("column", i(3)),
+            ],
+            Q::Integer("2".into()),
+        );
         let pairs = Q::List(vec![
-            t2(lit(vec![("line", i(1)), ("column", i(5))], Q::Atom("do".into())), int("1", 2, 3)),
-            t2(lit(vec![("line", i(3)), ("column", i(1))], Q::Atom("else".into())), int("2", 4, 3)),
+            t2(lit(vec![("line", i(1)), ("column", i(5))], Q::Atom("do".into())), do_body),
+            t2(lit(vec![("line", i(3)), ("column", i(1))], Q::Atom("else".into())), else_body),
         ]);
         assert_eq!(
             conv("foo do\n  1\nelse\n  2\nend"),
@@ -1691,7 +1717,15 @@ mod tests {
                     ]),
                     "nil",
                 ),
-                var("b", 3, 3),
+                Q::var(
+                    "b",
+                    m(vec![
+                        ("end_of_expression", MetaValue::Kw(m(vec![("newlines", i(1)), ("line", i(3)), ("column", i(4))]))),
+                        ("line", i(3)),
+                        ("column", i(3)),
+                    ]),
+                    "nil",
+                ),
             ],
         );
         assert_eq!(
@@ -1782,7 +1816,7 @@ mod tests {
 
     #[test]
     fn access_is_dot_access_get_with_closing_at_the_bracket() {
-        let entry = m(vec![("closing", kw(1, 4)), ("line", i(1)), ("column", i(2))]);
+        let entry = m(vec![("from_brackets", MetaValue::Bool(true)), ("closing", kw(1, 4)), ("line", i(1)), ("column", i(2))]);
         let dot = Q::node(".", entry.clone(), vec![Q::Atom("Elixir.Access".into()), Q::Atom("get".into())]);
         assert_eq!(conv("a[1]"), Q::node_form(dot, entry, vec![var("a", 1, 1), int("1", 1, 3)]));
     }
@@ -2198,7 +2232,18 @@ mod tests {
                 vec![node(
                     "->",
                     vec![("newlines", i(1)), ("line", i(1)), ("column", i(6))],
-                    vec![Q::List(vec![var("a", 1, 4)]), int("1", 2, 3)],
+                    vec![
+                        Q::List(vec![var("a", 1, 4)]),
+                        lit(
+                            vec![
+                                ("end_of_expression", MetaValue::Kw(m(vec![("newlines", i(1)), ("line", i(2)), ("column", i(4))]))),
+                                ("token", s("1")),
+                                ("line", i(2)),
+                                ("column", i(3)),
+                            ],
+                            Q::Integer("1".into()),
+                        ),
+                    ],
                 )],
             )
         );

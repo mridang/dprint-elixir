@@ -38,7 +38,7 @@ fn elixir_formatter_fixtures() {
     let cases: Vec<Value> = serde_json::from_str(include_str!("fixtures/elixir_formatter.json")).unwrap();
     let skipped: Vec<String> = cases
         .iter()
-        .filter(|c| !supported(&c))
+        .filter(|c| !supported(c))
         .map(|c| format!("{} :: {}", c["file"].as_str().unwrap(), c["name"].as_str().unwrap()))
         .collect();
     let checked: Vec<&Value> = cases.iter().filter(supported).collect();
