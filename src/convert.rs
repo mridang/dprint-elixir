@@ -378,7 +378,7 @@ fn build(ast: &Ast) -> Res<Q> {
         Ast::Binary { meta: m, op, left, right } if op == "not in" => Q::node(
             "not",
             meta(vec![newlines(m.newlines), at(m.pos)]),
-            vec![Q::node("in", meta(vec![at(m.pos)]), vec![expr(left)?, expr(right)?])],
+            vec![Q::node("in", meta(vec![at(m.last.unwrap_or(m.pos))]), vec![expr(left)?, expr(right)?])],
         ),
         // `!left in right` and `not left in right` are the parser's `!(in(left, right))`, the
         // deprecated rearrangement in `build_op/3`.

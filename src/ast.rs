@@ -851,6 +851,11 @@ impl<'a> Conv<'a> {
                 let right = field(n, "right")?;
                 let mut meta = self.meta(op);
                 meta.newlines = self.operator_newlines(field(n, "left")?, op, right);
+                // `not in` is one token: the position of its `in` is kept in `last`, as Elixir records it.
+                let text = self.text(op);
+                if text.starts_with("not") && text.ends_with("in") {
+                    meta.last = Some(self.pos(op.end_byte() - 2));
+                }
                 Ast::Binary {
                     meta,
                     op: self.text(op).to_string(),
