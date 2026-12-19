@@ -1,3 +1,5 @@
+# Pin the exact toolchain so local, CI, and the Docker build all compile with
+# the same compiler.
 [toolchain]
 channel = "1.95.0"
 components = ["rustfmt", "clippy"]
