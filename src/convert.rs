@@ -390,6 +390,15 @@ fn build(ast: &Ast) -> Res<Q> {
                 vec![Q::node("in", meta(vec![newlines(m.newlines), at(m.pos)]), vec![expr(operand)?, expr(right)?])],
             )
         }
+        // `first..last//step` is one three-argument `..//` call, whose metadata is the `..`.
+        Ast::Binary { op, left, right, .. } if op == "//" && matches!(left.as_ref(), Ast::Binary { op: r, .. } if r == "..") => {
+            let Ast::Binary { meta: range, left: first, right: last, .. } = left.as_ref() else { unreachable!("guarded above") };
+            Q::node(
+                "..//",
+                meta(vec![newlines(range.newlines), at(range.pos)]),
+                vec![expr(first)?, expr(last)?, expr(right)?],
+            )
+        }
         Ast::Binary { meta: m, op, left, right } => Q::node(
             op,
             meta(vec![newlines(m.newlines), at(m.pos)]),
