@@ -252,55 +252,67 @@ pub mod ty {
 /// Traits.
 pub mod tr {
     /// Trait that gains a required method.
-    pub trait ReqMethod {}
+    pub trait ReqMethod {
+        /// New method.
+        fn m(&self);
+    }
     /// Trait that gains a provided method.
-    pub trait ProvMethod {}
+    pub trait ProvMethod {
+        /// New method.
+        fn m(&self) {}
+    }
     /// Trait that gains an associated type.
-    pub trait AssocType {}
+    pub trait AssocType {
+        /// New type.
+        type T;
+    }
     /// Trait that gains an associated constant.
-    pub trait AssocConst {}
+    pub trait AssocConst {
+        /// New constant.
+        const C: u32;
+    }
     /// Trait that gains a supertrait.
-    pub trait SuperAdded {}
+    pub trait SuperAdded: Clone {}
     /// Trait that loses a supertrait.
-    pub trait SuperRemoved: Clone {}
+    pub trait SuperRemoved {}
     /// Trait whose method gains a default.
     pub trait DefaultAdded {
         /// The method.
-        fn m(&self);
+        fn m(&self) {}
     }
     /// Trait whose method loses its default.
     pub trait DefaultRemoved {
         /// The method.
-        fn m(&self) {}
+        fn m(&self);
     }
     /// Trait that becomes unsafe.
-    pub trait BecomesUnsafe {}
+    pub unsafe trait BecomesUnsafe {}
     /// Trait whose associated type bound changes.
     pub trait AssocBound {
         /// The type.
-        type T: Clone;
+        type T: Copy;
     }
     /// Trait that gains a type parameter.
-    pub trait GenericAdded {}
+    pub trait GenericAdded<T> {}
     /// Trait whose method receiver changes.
     pub trait Receiver {
         /// The method.
-        fn m(&self);
+        fn m(&mut self);
     }
     /// Trait whose method return changes.
     pub trait ReturnType {
         /// The method.
-        fn m(&self) -> u32;
+        fn m(&self) -> u64;
     }
     /// Trait whose method gains a parameter.
     pub trait ParamAdded {
         /// The method.
-        fn m(&self);
+        fn m(&self, a: u32);
     }
     /// Trait whose associated constant changes type.
     pub trait ConstType {
         /// The constant.
-        const C: u32;
+        const C: u64;
     }
 }
 
