@@ -7,16 +7,16 @@ pub const STABLE_LIMIT: usize = 100;
 /// A constant that is removed.
 pub const REMOVED_LIMIT: usize = 10;
 /// A constant whose value changes.
-pub const CHANGED_VALUE: usize = 80;
+pub const CHANGED_VALUE: usize = 120;
 /// A constant that is made private.
-pub const HIDDEN_LIMIT: usize = 5;
+const HIDDEN_LIMIT: usize = 5;
 /// A constant whose type changes.
-pub const RETYPED_CONST: u32 = 7;
+pub const RETYPED_CONST: u64 = 7;
 
 /// An alias that is never touched.
 pub type StableAlias = u32;
 /// An alias whose target changes.
-pub type ChangedAlias = u32;
+pub type ChangedAlias = u64;
 
 /// A struct that is never touched.
 pub struct Stable {
@@ -31,7 +31,7 @@ pub struct RemovedStruct {
 }
 
 /// A struct that is made private.
-pub struct HiddenStruct {
+struct HiddenStruct {
     /// The identifier.
     pub id: u32,
 }
@@ -43,9 +43,9 @@ pub struct FieldHolder {
     /// Is removed.
     pub removed_field: u32,
     /// Changes type.
-    pub retyped_field: u32,
+    pub retyped_field: u64,
     /// Is made private.
-    pub hidden_field: u32,
+    hidden_field: u32,
 }
 
 /// An enum whose variants change.
@@ -121,7 +121,7 @@ impl Worker {
     pub fn old_method_name(&self) {}
 
     /// Is made private.
-    pub fn hidden_method(&self) {}
+    fn hidden_method(&self) {}
 
     fn private_method(&self) -> u32 {
         1
@@ -160,7 +160,7 @@ pub fn retyped_return_fn() -> u32 {
 pub fn old_fn_name() {}
 
 /// Is made private.
-pub fn hidden_fn() {}
+fn hidden_fn() {}
 
 /// Only its documentation changes.
 pub fn doc_only_fn() {}
@@ -180,17 +180,23 @@ const PRIVATE_CONST: u32 = 1;
 /// Implements a standard trait that is later dropped.
 pub struct Printer;
 
-impl fmt::Display for Printer {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "printer")
+impl Printer {
+    /// Renders the printer.
+    pub fn render(&self) -> String {
+        "printer".to_string()
     }
 }
 
 /// Implements `Speaker`, later replaced by another trait.
 pub struct Plain;
 
-impl Speaker for Plain {
-    fn speak(&self) -> String {
+impl RemovedTrait for Plain {
+    fn go(&self) {}
+}
+
+impl Plain {
+    /// Speaks.
+    pub fn speak(&self) -> String {
         String::new()
     }
 
