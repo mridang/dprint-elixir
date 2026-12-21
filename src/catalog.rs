@@ -183,66 +183,77 @@ pub mod ty {
     /// Struct whose field type changes.
     pub struct FieldType {
         /// The field.
-        pub a: u32,
+        pub a: u64,
     }
     /// Struct that gains a public field.
     pub struct FieldAdded {
         /// The field.
         pub a: u32,
+        /// New field.
+        pub b: u32,
     }
     /// Struct whose field becomes private.
     pub struct FieldPrivate {
         /// The field.
-        pub a: u32,
+        a: u32,
     }
     /// Tuple struct whose field type changes.
-    pub struct TupleType(pub u32);
+    pub struct TupleType(pub u64);
     /// Tuple struct that gains a field.
-    pub struct TupleAdded(pub u32);
+    pub struct TupleAdded(pub u32, pub u32);
     /// Unit struct that gains fields.
-    pub struct UnitToBraced;
-    /// Struct that becomes an enum.
-    pub struct StructToEnum {
+    pub struct UnitToBraced {
         /// The field.
         pub a: u32,
+    }
+    /// Struct that becomes an enum.
+    pub enum StructToEnum {
+        /// The a.
+        A,
     }
     /// Enum that gains a variant.
     pub enum VariantAdded {
         /// The a.
         A,
+        /// The b.
+        B,
     }
     /// Enum whose variant field type changes.
     pub enum VariantFieldType {
         /// The a.
-        A(u32),
+        A(u64),
     }
     /// Enum whose unit variant gains data.
     pub enum VariantToTuple {
         /// The a.
-        A,
+        A(u32),
     }
     /// Enum whose tuple variant becomes struct-like.
     pub enum VariantToStruct {
         /// The a.
-        A(u32),
+        A {
+            /// The x.
+            x: u32,
+        },
     }
     /// Enum whose variant gains a field.
     pub enum VariantFieldAdded {
         /// The a.
-        A(u32),
+        A(u32, u32),
     }
     /// Struct that becomes non-exhaustive.
+    #[non_exhaustive]
     pub struct NonExhStruct {
         /// The field.
         pub a: u32,
     }
     /// Enum that becomes non-exhaustive.
+    #[non_exhaustive]
     pub enum NonExhEnum {
         /// The a.
         A,
     }
     /// Struct that stops being non-exhaustive.
-    #[non_exhaustive]
     pub struct NonExhRemoved {
         /// The field.
         pub a: u32,
