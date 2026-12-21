@@ -21,8 +21,6 @@ pub struct Options {
     pub migrate_call_parens_on_pipe: bool,
     /// `migrate_charlists_as_sigils`: write charlists as `~c` sigils.
     pub migrate_charlists_as_sigils: bool,
-    /// `migrate_unless`: rewrite `unless` as `if` with a negated condition.
-    pub migrate_unless: bool,
 }
 
 impl Default for Options {
@@ -34,7 +32,6 @@ impl Default for Options {
             normalize_bitstring_modifiers: false,
             migrate_call_parens_on_pipe: false,
             migrate_charlists_as_sigils: false,
-            migrate_unless: false,
         }
     }
 }
@@ -49,7 +46,6 @@ impl Options {
             migrate_bitstring_modifiers: self.normalize_bitstring_modifiers,
             migrate_call_parens_on_pipe: self.migrate_call_parens_on_pipe,
             migrate_charlists_as_sigils: self.migrate_charlists_as_sigils,
-            migrate_unless: self.migrate_unless,
             ..State::default()
         }
     }
@@ -92,11 +88,11 @@ pub fn format_with(src: &str, options: &Options) -> Result<String, String> {
 }
 
 /// `format_with/2` at the given width, with the default options.
-pub fn format(src: &str, width: usize) -> Result<String, String> {
+pub fn format(src: &str, width: u64) -> Result<String, String> {
     format_with(
         src,
         &Options {
-            line_width: width,
+            line_width: width as usize,
             ..Options::default()
         },
     )

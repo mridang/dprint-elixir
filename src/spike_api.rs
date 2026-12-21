@@ -4,12 +4,10 @@ use std::fmt;
 
 /// A constant that is never touched.
 pub const STABLE_LIMIT: usize = 100;
-/// A constant that is removed.
-pub const REMOVED_LIMIT: usize = 10;
 /// A constant whose value changes.
-pub const CHANGED_VALUE: usize = 80;
+pub const CHANGED_VALUE: usize = 120;
 /// A constant that is made private.
-pub const HIDDEN_LIMIT: usize = 5;
+const HIDDEN_LIMIT: usize = 5;
 /// A constant whose type changes.
 pub const RETYPED_CONST: u32 = 7;
 
@@ -20,12 +18,6 @@ pub type ChangedAlias = u32;
 
 /// A struct that is never touched.
 pub struct Stable {
-    /// The identifier.
-    pub id: u32,
-}
-
-/// A struct that is removed.
-pub struct RemovedStruct {
     /// The identifier.
     pub id: u32,
 }
@@ -43,7 +35,7 @@ pub struct FieldHolder {
     /// Is removed.
     pub removed_field: u32,
     /// Changes type.
-    pub retyped_field: u32,
+    pub retyped_field: u64,
     /// Is made private.
     pub hidden_field: u32,
 }
@@ -52,8 +44,6 @@ pub struct FieldHolder {
 pub enum Kind {
     /// Stays.
     Kept,
-    /// Is removed.
-    RemovedVariant,
     /// Stays.
     Other,
 }
@@ -73,7 +63,7 @@ pub trait Speaker {
     /// Is removed.
     fn removed_method(&self);
     /// Changes its parameter type.
-    fn retyped_method(&self, n: u32);
+    fn retyped_method(&self, n: u64);
 }
 
 /// A trait that is removed.
@@ -96,9 +86,6 @@ impl Worker {
         1
     }
 
-    /// Is removed.
-    pub fn removed_method(&self) {}
-
     /// Changes its parameter type.
     pub fn retyped_param(&self, n: u32) -> u32 {
         n
@@ -113,7 +100,7 @@ impl Worker {
     }
 
     /// Changes its return type.
-    pub fn retyped_return(&self) -> u32 {
+    pub fn retyped_return(&self) -> u64 {
         1
     }
 
@@ -128,17 +115,17 @@ impl Worker {
     }
 }
 
+/// A new function.
+pub fn added_fn() {}
+
 /// Stays.
 pub fn kept_fn(a: u32) -> u32 {
     a
 }
 
-/// Is removed.
-pub fn removed_fn() {}
-
 /// Changes its parameter type.
-pub fn retyped_param_fn(a: u32) -> u32 {
-    a
+pub fn retyped_param_fn(a: u64) -> u32 {
+    a as u32
 }
 
 /// Gains a required parameter.
@@ -147,8 +134,8 @@ pub fn added_param_fn(a: u32) -> u32 {
 }
 
 /// Loses a parameter.
-pub fn removed_param_fn(a: u32, b: u32) -> u32 {
-    a + b
+pub fn removed_param_fn(a: u32) -> u32 {
+    a
 }
 
 /// Changes its return type.
@@ -162,10 +149,10 @@ pub fn old_fn_name() {}
 /// Is made private.
 pub fn hidden_fn() {}
 
-/// Only its documentation changes.
+/// Only its documentation changes, differently.
 pub fn doc_only_fn() {}
 
-fn private_fn(a: u32) -> u32 {
+fn private_fn(a: u64) -> u64 {
     a
 }
 
@@ -180,9 +167,10 @@ const PRIVATE_CONST: u32 = 1;
 /// Implements a standard trait that is later dropped.
 pub struct Printer;
 
-impl fmt::Display for Printer {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "printer")
+impl Printer {
+    /// Renders the printer.
+    pub fn render(&self) -> String {
+        "printer".to_string()
     }
 }
 
@@ -196,5 +184,5 @@ impl Speaker for Plain {
 
     fn removed_method(&self) {}
 
-    fn retyped_method(&self, _n: u32) {}
+    fn retyped_method(&self, _n: u64) {}
 }

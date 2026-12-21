@@ -54,10 +54,6 @@ impl Meta {
         }
     }
 
-    pub fn bool(&self, key: &str) -> bool {
-        matches!(self.get(key), Some(MetaValue::Bool(true)))
-    }
-
     pub fn str(&self, key: &str) -> Option<&str> {
         match self.get(key) {
             Some(MetaValue::Str(s)) => Some(s),

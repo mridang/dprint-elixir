@@ -689,11 +689,6 @@ pub fn eol(meta: &Meta, state: &State) -> bool {
     !state.skip_eol && meta.int("newlines").unwrap_or(0) > 0
 }
 
-/// `meta?/2`: the metadata has the keyword list `key`.
-pub fn meta_has_list(meta: &Meta, key: &str) -> bool {
-    meta.kw(key).is_some()
-}
-
 /// `keyword?/1`: every item is a two-element tuple.
 pub fn keyword(items: &[Q]) -> bool {
     items.iter().all(|item| matches!(item, Q::Tuple2(..)))

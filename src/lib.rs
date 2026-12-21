@@ -109,12 +109,6 @@ impl SyncPluginHandler<Configuration> for ElixirPluginHandler {
             defaults.migrate_charlists_as_sigils,
             &mut diagnostics,
         );
-        let migrate_unless = get_value(
-            &mut config,
-            "migrateUnless",
-            defaults.migrate_unless,
-            &mut diagnostics,
-        );
         diagnostics.extend(get_unknown_property_diagnostics(config));
         PluginResolveConfigurationResult {
             config: Configuration {
@@ -124,7 +118,6 @@ impl SyncPluginHandler<Configuration> for ElixirPluginHandler {
                 normalize_bitstring_modifiers,
                 migrate_call_parens_on_pipe,
                 migrate_charlists_as_sigils,
-                migrate_unless,
             },
             diagnostics,
             file_matching: FileMatchingInfo {
