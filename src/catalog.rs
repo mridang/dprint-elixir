@@ -364,36 +364,61 @@ pub mod vis {
 
 /// Changes that are not breaking.
 pub mod safe {
+    /// Struct that is new.
+    pub struct NewStruct;
+    /// Enum that is new.
+    pub enum NewEnum {
+        /// The a.
+        A,
+    }
+    /// Trait that is new.
+    pub trait NewTrait {}
+    /// Constant that is new.
+    pub const NEW_CONST: u32 = 1;
     /// Function that is unchanged.
     pub fn anchor() {}
+    /// Function that is new.
+    pub fn added() {}
     /// Function that becomes const.
-    pub fn to_const() -> u32 {
+    pub const fn to_const() -> u32 {
         1
     }
     /// Function that stops being unsafe.
-    pub unsafe fn to_safe() {}
+    pub fn to_safe() {}
     /// Struct whose bound is removed.
-    pub struct Unbound<T: Clone>(pub T);
-    /// Function whose doc changes.
+    pub struct Unbound<T>(pub T);
+    /// Function whose doc has new words.
     pub fn doc() {}
     /// Function whose parameter is renamed.
-    pub fn rename(old: u32) {}
+    pub fn rename(fresh: u32) {}
     /// Struct that gains Debug.
+    #[derive(Debug)]
     pub struct Derived;
     /// Function that becomes deprecated.
+    #[deprecated]
     pub fn deprecated() {}
     /// Non-exhaustive enum that gains a variant.
     #[non_exhaustive]
     pub enum Open {
         /// The a.
         A,
+        /// The b.
+        B,
     }
     /// Function that becomes public.
     pub(crate) fn hidden() {}
     /// Trait that gains a provided method.
-    pub trait Prov {}
+    pub trait Prov {
+        /// New method.
+        fn m(&self) {}
+    }
     /// Struct that gains a method.
     pub struct Methods;
+
+    impl Methods {
+        /// New method.
+        pub fn m(&self) {}
+    }
     /// Struct that gains an impl.
     pub struct Impls;
 }
