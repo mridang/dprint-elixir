@@ -80,41 +80,41 @@ pub mod rem {
 /// Signatures.
 pub mod sig {
     /// Parameter type changes.
-    pub fn param_type(a: u32) -> u32 {
-        a
+    pub fn param_type(a: u64) -> u32 {
+        a as u32
     }
     /// Parameter is added.
-    pub fn add_param(a: u32) -> u32 {
-        a
-    }
-    /// Parameter is removed.
-    pub fn rm_param(a: u32, b: u32) -> u32 {
+    pub fn add_param(a: u32, b: u32) -> u32 {
         a + b
     }
+    /// Parameter is removed.
+    pub fn rm_param(a: u32) -> u32 {
+        a
+    }
     /// Return type changes.
-    pub fn ret_type() -> u32 {
+    pub fn ret_type() -> u64 {
         1
     }
     /// Parameters are swapped.
-    pub fn swap(a: u32, b: &str) {}
+    pub fn swap(b: &str, a: u32) {}
     /// Argument-position impl Trait is tightened.
-    pub fn impl_arg(a: impl Clone) {}
+    pub fn impl_arg(a: impl Copy) {}
     /// Return-position impl Trait changes its item type.
-    pub fn impl_ret() -> impl Iterator<Item = u32> {
-        vec![1u32].into_iter()
+    pub fn impl_ret() -> impl Iterator<Item = u64> {
+        vec![1u64].into_iter()
     }
     /// Shared reference becomes mutable.
-    pub fn ref_to_mut(a: &u32) {}
+    pub fn ref_to_mut(a: &mut u32) {}
     /// Return becomes optional.
-    pub fn ret_option() -> u32 {
-        1
+    pub fn ret_option() -> Option<u32> {
+        Some(1)
     }
     /// Error type changes.
-    pub fn ret_result() -> Result<u32, String> {
+    pub fn ret_result() -> Result<u32, u32> {
         Ok(1)
     }
     /// Owned parameter becomes a reference.
-    pub fn by_value(a: String) -> usize {
+    pub fn by_value(a: &str) -> usize {
         a.len()
     }
     /// Struct with receivers that change.
@@ -122,16 +122,16 @@ pub mod sig {
 
     impl Recv {
         /// Receiver becomes mutable.
-        pub fn recv(&self) -> u32 {
+        pub fn recv(&mut self) -> u32 {
             1
         }
         /// Receiver becomes by value.
-        pub fn recv2(&self) {}
+        pub fn recv2(self) {}
         /// Receiver becomes a reference.
-        pub fn recv3(self) {}
+        pub fn recv3(&self) {}
     }
     /// Type parameter gains a bound.
-    pub fn generic_bound<T>(a: T) {}
+    pub fn generic_bound<T: Clone>(a: T) {}
 }
 
 /// Qualifiers, generics and lifetimes.
