@@ -73,7 +73,7 @@ pub trait Speaker {
     /// Is removed.
     fn removed_method(&self);
     /// Changes its parameter type.
-    fn retyped_method(&self, n: u32);
+    fn retyped_method(&self, n: u64);
 }
 
 /// A trait that is removed.
@@ -100,25 +100,25 @@ impl Worker {
     pub fn removed_method(&self) {}
 
     /// Changes its parameter type.
-    pub fn retyped_param(&self, n: u32) -> u32 {
-        n
+    pub fn retyped_param(&self, n: u64) -> u32 {
+        n as u32
     }
 
     /// Gains a required parameter.
-    pub fn added_param(&self) {}
+    pub fn added_param(&self, extra: u32) {}
 
     /// Loses a parameter.
-    pub fn removed_param(&self, a: u32, b: u32) -> u32 {
-        a + b
+    pub fn removed_param(&self, a: u32) -> u32 {
+        a
     }
 
     /// Changes its return type.
-    pub fn retyped_return(&self) -> u32 {
+    pub fn retyped_return(&self) -> u64 {
         1
     }
 
     /// Is renamed.
-    pub fn old_method_name(&self) {}
+    pub fn new_method_name(&self) {}
 
     /// Is made private.
     pub fn hidden_method(&self) {}
@@ -137,27 +137,27 @@ pub fn kept_fn(a: u32) -> u32 {
 pub fn removed_fn() {}
 
 /// Changes its parameter type.
-pub fn retyped_param_fn(a: u32) -> u32 {
-    a
+pub fn retyped_param_fn(a: u64) -> u32 {
+    a as u32
 }
 
 /// Gains a required parameter.
-pub fn added_param_fn(a: u32) -> u32 {
-    a
+pub fn added_param_fn(a: u32, extra: u32) -> u32 {
+    a + extra
 }
 
 /// Loses a parameter.
-pub fn removed_param_fn(a: u32, b: u32) -> u32 {
-    a + b
+pub fn removed_param_fn(a: u32) -> u32 {
+    a
 }
 
 /// Changes its return type.
-pub fn retyped_return_fn() -> u32 {
+pub fn retyped_return_fn() -> u64 {
     1
 }
 
 /// Is renamed.
-pub fn old_fn_name() {}
+pub fn new_fn_name() {}
 
 /// Is made private.
 pub fn hidden_fn() {}
@@ -196,5 +196,5 @@ impl Speaker for Plain {
 
     fn removed_method(&self) {}
 
-    fn retyped_method(&self, _n: u32) {}
+    fn retyped_method(&self, _n: u64) {}
 }
