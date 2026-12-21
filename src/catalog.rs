@@ -137,45 +137,45 @@ pub mod sig {
 /// Qualifiers, generics and lifetimes.
 pub mod qual {
     /// Loses const.
-    pub const fn to_non_const() -> u32 {
+    pub fn to_non_const() -> u32 {
         1
     }
     /// Gains const.
-    pub fn to_const() -> u32 {
+    pub const fn to_const() -> u32 {
         1
     }
     /// Loses async.
-    pub async fn to_sync() -> u32 {
+    pub fn to_sync() -> u32 {
         1
     }
     /// Gains async.
-    pub fn to_async() -> u32 {
+    pub async fn to_async() -> u32 {
         1
     }
     /// Becomes unsafe.
-    pub fn to_unsafe() {}
+    pub unsafe fn to_unsafe() {}
     /// Stops being unsafe.
-    pub unsafe fn to_safe() {}
+    pub fn to_safe() {}
     /// Stops being extern C.
-    pub extern "C" fn to_rust_abi() {}
+    pub fn to_rust_abi() {}
     /// Struct that gains a type parameter.
-    pub struct G1;
+    pub struct G1<T>(pub T);
     /// Struct that loses a type parameter.
-    pub struct G2<T>(pub T);
+    pub struct G2(pub u32);
     /// Struct whose type parameter gains a bound.
-    pub struct G3<T>(pub T);
+    pub struct G3<T: Clone>(pub T);
     /// Struct whose type parameter loses a bound.
-    pub struct G4<T: Clone>(pub T);
+    pub struct G4<T>(pub T);
     /// Struct whose where clause tightens.
     pub struct G5<T>(pub T)
     where
-        T: Sized;
+        T: Sized + Clone;
     /// Struct whose type parameter loses its default.
-    pub struct G6<T = u32>(pub T);
+    pub struct G6<T>(pub T);
     /// Struct whose const parameter changes type.
-    pub struct G7<const N: usize>;
+    pub struct G7<const N: u8>;
     /// Struct that loses a lifetime parameter.
-    pub struct G8<'a>(pub &'a str);
+    pub struct G8(pub &'static str);
 }
 
 /// Types, fields and variants.
