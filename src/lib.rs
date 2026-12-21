@@ -13,6 +13,7 @@ use dprint_core::plugins::{
 pub mod algebra;
 pub mod ast;
 pub mod catalog;
+pub mod catalog_extra;
 pub mod convert;
 pub mod format;
 pub mod formatter;
