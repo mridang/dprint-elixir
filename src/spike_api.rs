@@ -4,8 +4,6 @@ use std::fmt;
 
 /// A constant that is never touched.
 pub const STABLE_LIMIT: usize = 100;
-/// A constant that is removed.
-pub const REMOVED_LIMIT: usize = 10;
 /// A constant whose value changes.
 pub const CHANGED_VALUE: usize = 80;
 /// A constant that is made private.
@@ -24,12 +22,6 @@ pub struct Stable {
     pub id: u32,
 }
 
-/// A struct that is removed.
-pub struct RemovedStruct {
-    /// The identifier.
-    pub id: u32,
-}
-
 /// A struct that is made private.
 pub struct HiddenStruct {
     /// The identifier.
@@ -40,8 +32,6 @@ pub struct HiddenStruct {
 pub struct FieldHolder {
     /// Stays.
     pub kept: u32,
-    /// Is removed.
-    pub removed_field: u32,
     /// Changes type.
     pub retyped_field: u32,
     /// Is made private.
@@ -52,34 +42,16 @@ pub struct FieldHolder {
 pub enum Kind {
     /// Stays.
     Kept,
-    /// Is removed.
-    RemovedVariant,
     /// Stays.
     Other,
-}
-
-/// An enum that is removed.
-pub enum RemovedEnum {
-    /// First.
-    One,
-    /// Second.
-    Two,
 }
 
 /// A trait whose methods change.
 pub trait Speaker {
     /// Stays.
     fn speak(&self) -> String;
-    /// Is removed.
-    fn removed_method(&self);
     /// Changes its parameter type.
     fn retyped_method(&self, n: u32);
-}
-
-/// A trait that is removed.
-pub trait RemovedTrait {
-    /// Does something.
-    fn go(&self);
 }
 
 /// A struct with an inherent impl.
@@ -95,9 +67,6 @@ impl Worker {
     pub fn kept(&self) -> u32 {
         1
     }
-
-    /// Is removed.
-    pub fn removed_method(&self) {}
 
     /// Changes its parameter type.
     pub fn retyped_param(&self, n: u32) -> u32 {
@@ -132,9 +101,6 @@ impl Worker {
 pub fn kept_fn(a: u32) -> u32 {
     a
 }
-
-/// Is removed.
-pub fn removed_fn() {}
 
 /// Changes its parameter type.
 pub fn retyped_param_fn(a: u32) -> u32 {
@@ -193,8 +159,6 @@ impl Speaker for Plain {
     fn speak(&self) -> String {
         String::new()
     }
-
-    fn removed_method(&self) {}
 
     fn retyped_method(&self, _n: u32) {}
 }
