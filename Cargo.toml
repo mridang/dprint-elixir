@@ -10,7 +10,7 @@ dprint-core = { version = "0.67.4", features = ["wasm"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tree-sitter = { package = "tree-sitter-c2rust", version = "0.25" }
-tree-sitter-elixir = { git = "https://github.com/mridang/tree-sitter-elixir", rev = "077b0ced801ebf296ac2f5d13d47a5b7ac67c252" }
+tree-sitter-elixir = { git = "https://github.com/elixir-lang/tree-sitter-elixir", rev = "8361af680e6a25bd0cf2467f9134e452592fe841" }
 unicode-ident = "1"
 unicode-normalization = "0.1"
 unicode-segmentation = "1"
