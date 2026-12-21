@@ -3,62 +3,20 @@
 
 /// Removals.
 pub mod rem {
-    /// Function that is removed.
-    pub fn gone_fn() {}
-
-    /// Struct that is removed.
-    pub struct GoneStruct;
-
-    /// Enum that is removed.
-    pub enum GoneEnum {
-        /// The a.
-        A,
-    }
-
-    /// Trait that is removed.
-    pub trait GoneTrait {}
-
-    /// Constant that is removed.
-    pub const GONE_CONST: u32 = 1;
-
-    /// Static that is removed.
-    pub static GONE_STATIC: u32 = 1;
-
-    /// Alias that is removed.
-    pub type GoneAlias = u32;
-
-    /// Module that is removed.
-    pub mod gone_mod {
-        /// Function in the removed module.
-        pub fn inner() {}
-    }
-
-    /// Macro that is removed.
-    #[macro_export]
-    macro_rules! gone_macro {
-        () => {};
-    }
-
     /// Struct whose field is removed.
     pub struct Fields {
-        /// Field that is removed.
-        pub gone_field: u32,
         /// Field that stays.
         pub stays: u32,
     }
 
     /// Enum whose variant is removed.
     pub enum Variants {
-        /// Variant that is removed.
-        Gone,
         /// Variant that stays.
         Stays,
     }
 
     /// Trait whose method is removed.
     pub trait Methods {
-        /// Method that is removed.
-        fn gone_method(&self);
         /// Method that stays.
         fn stays(&self);
     }
@@ -67,14 +25,12 @@ pub mod rem {
     pub struct Inherent;
 
     impl Inherent {
-        /// Method that is removed.
-        pub fn gone(&self) {}
         /// Method that stays.
         pub fn stays(&self) {}
     }
 
     /// Function that is renamed.
-    pub fn old_name() {}
+    pub fn new_name() {}
 }
 
 /// Signatures.
