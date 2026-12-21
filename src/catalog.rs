@@ -307,29 +307,28 @@ pub mod tr {
 /// Attributes, visibility, re-exports and features.
 pub mod vis {
     /// Struct that loses Clone.
-    #[derive(Clone)]
     pub struct DeriveClone;
     /// Struct that loses PartialEq.
-    #[derive(PartialEq)]
     pub struct DeriveEq;
     /// Struct that gains Debug.
+    #[derive(Debug)]
     pub struct DeriveAdded;
     /// Struct that loses Display.
     pub struct ImplDisplay;
+    /// Struct that gains Display.
+    pub struct ImplAdded;
 
-    impl std::fmt::Display for ImplDisplay {
+    impl std::fmt::Display for ImplAdded {
         fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
             Ok(())
         }
     }
-    /// Struct that gains Display.
-    pub struct ImplAdded;
     /// Function that becomes crate-private.
-    pub fn to_crate() {}
+    pub(crate) fn to_crate() {}
     /// Function that becomes public.
-    pub(crate) fn to_pub() {}
+    pub fn to_pub() {}
     /// Module that becomes private.
-    pub mod to_private_mod {
+    mod to_private_mod {
         /// Function in the module.
         pub fn inner() {}
     }
@@ -337,29 +336,31 @@ pub mod vis {
         /// Type that is re-exported.
         pub struct Reexported;
     }
-    pub use self::hidden::Reexported;
     /// Enum that loses its repr.
-    #[repr(u8)]
     pub enum Repr {
         /// The a.
         A = 1,
     }
     /// Function that becomes deprecated.
+    #[deprecated]
     pub fn deprecated() {}
     /// Function that gains must_use.
+    #[must_use]
     pub fn must_use() -> u32 {
         1
     }
     /// Function that moves behind a feature.
+    #[cfg(feature = "extra")]
     pub fn featured() {}
     /// Module that receives a moved function.
-    pub mod new_home {}
-    /// Function that moves to another module.
-    pub fn moved() {}
+    pub mod new_home {
+        /// Function that moves to another module.
+        pub fn moved() {}
+    }
     /// Constant whose value changes.
-    pub const VALUE: u32 = 1;
+    pub const VALUE: u32 = 2;
     /// Constant whose type changes.
-    pub const TYPED: u32 = 1;
+    pub const TYPED: u64 = 1;
 }
 
 /// Changes that are not breaking.
