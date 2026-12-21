@@ -5,29 +5,21 @@
 pub mod ex {
     /// Struct whose Clone impl is removed.
     pub struct ManualClone;
-
-    impl Clone for ManualClone {
-        fn clone(&self) -> Self {
-            ManualClone
-        }
-    }
     mod inner {
         /// Type that is re-exported under an alias.
         pub struct Aliased;
     }
-    pub use self::inner::Aliased as OldAlias;
+    pub use self::inner::Aliased as NewAlias;
     /// Struct whose associated constant is removed.
     pub struct Assoc;
 
     impl Assoc {
-        /// Constant that is removed.
-        pub const GONE: u32 = 1;
         /// Associated function that becomes a method.
-        pub fn new() -> Assoc {
+        pub fn new(&self) -> Assoc {
             Assoc
         }
         /// Method that becomes an associated function.
-        pub fn make(&self) -> u32 {
+        pub fn make() -> u32 {
             1
         }
     }
@@ -35,30 +27,33 @@ pub mod ex {
     pub trait DynSafe {
         /// The method.
         fn m(&self);
+        /// Generic method.
+        fn g<T>(&self, a: T) {}
     }
     /// Enum whose discriminant changes.
     #[repr(u8)]
     pub enum Disc {
         /// The a.
-        A = 1,
+        A = 2,
     }
     /// Struct whose fields change.
     pub struct Fields {
         /// Optional becomes required.
-        pub opt: Option<u32>,
+        pub opt: u32,
         /// Array length changes.
-        pub arr: [u8; 4],
+        pub arr: [u8; 8],
     }
     /// Closure parameter changes.
-    pub fn closure(f: impl Fn(u32)) {}
+    pub fn closure(f: impl Fn(u64)) {}
     /// Slice element changes.
-    pub fn slice(a: &[u32]) {}
+    pub fn slice(a: &[u64]) {}
     /// Trait object gains Send.
-    pub fn dynbox(a: Box<dyn Fn()>) {}
+    pub fn dynbox(a: Box<dyn Fn() + Send>) {}
     /// Function that becomes hidden.
+    #[doc(hidden)]
     pub fn to_hidden() {}
     /// Trait whose default type parameter is removed.
-    pub trait Defaulted<T = u32> {}
+    pub trait Defaulted<T> {}
     /// Alias whose target changes.
-    pub type Res<T> = Result<T, String>;
+    pub type Res<T> = Result<T, u32>;
 }
