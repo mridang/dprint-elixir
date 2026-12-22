@@ -11,6 +11,10 @@ use dprint_core::plugins::{
 };
 
 pub mod algebra;
+pub mod catalog;
+pub mod catalog_extra;
+pub mod catalog_v20;
+pub mod catalog_v21;
 pub mod ast;
 pub mod convert;
 pub mod format;
