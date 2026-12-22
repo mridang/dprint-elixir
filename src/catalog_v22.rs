@@ -103,29 +103,25 @@ pub mod fb {
     #[derive(PartialEq, Eq, Hash)]
     pub struct LHash;
     /// Static whose type changes.
-    pub static ST: u32 = 1;
+    pub static ST: u64 = 1;
     /// Struct that becomes tuple-like.
-    pub struct NamedT {
-        /// The a.
-        pub a: u32,
-    }
+    pub struct NamedT(pub u32);
     /// Alias that loses a parameter.
-    pub type AP<T> = Vec<T>;
+    pub type AP = Vec<u32>;
     /// Trait that is implemented locally.
     pub trait Loc {}
     /// Struct that loses a local trait impl.
     pub struct LLoc;
 
-    impl Loc for LLoc {}
     /// Function whose iterator loses Send.
-    pub fn itsend() -> impl Iterator<Item = u32> + Send {
+    pub fn itsend() -> impl Iterator<Item = u32> {
         std::iter::empty()
     }
     /// Trait whose method becomes unsafe.
     pub trait UM {
         /// The method.
-        fn m(&self);
+        unsafe fn m(&self);
     }
     /// Struct that loses its const default.
-    pub struct CgD<const N: usize = 4>;
+    pub struct CgD<const N: usize>;
 }
