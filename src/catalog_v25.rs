@@ -2,16 +2,16 @@
 #![allow(dead_code, unused)]
 
 /// Greeting.
-pub const GREETING: &str = "hi";
+pub const GREETING: &'static str = "hi";
 
 /// Greeting real.
-pub const GREETING_REAL: u32 = 1;
+pub const GREETING_REAL: u64 = 1;
 
 /// A type.
 pub struct SelfP;
 impl SelfP {
     /// Same.
-    pub fn same(&self, o: &SelfP) {}
+    pub fn same(&self, o: &Self) {}
 }
 
 /// Other.
@@ -20,17 +20,17 @@ pub struct Other;
 pub struct SelfQ;
 impl SelfQ {
     /// Same.
-    pub fn same(&self, o: &SelfQ) {}
+    pub fn same(&self, o: &Other) {}
 }
 
 /// Unsized.
-pub fn unsz<T>(x: &T) {}
+pub fn unsz<T: ?Sized>(x: &T) {}
 
 /// Bound.
-pub fn bound<T>(x: &T) {}
+pub fn bound<T: Clone>(x: &T) {}
 
 /// Bound removed.
-pub fn bound_rm<T: Clone>(x: &T) {}
+pub fn bound_rm<T>(x: &T) {}
 
 /// Names.
 pub mod nb {
@@ -41,8 +41,7 @@ pub mod nb {
         /// G2.
         pub struct G2;
     }
-    pub use self::gl::G1;
-    pub use self::gl::G2;
+    pub use self::gl::*;
 }
 
 /// Names real.
@@ -55,38 +54,38 @@ pub mod nbr {
         pub struct G2;
     }
     pub use self::gl::G1;
-    pub use self::gl::G2;
 }
 
 /// Renames.
 pub mod rn {
-    /// Old module.
-    pub mod oldmod {
+    /// New module.
+    pub mod newmod {
         /// Inner.
         pub fn inner() {}
     }
+    pub use self::newmod as oldmod;
 }
 
 /// Renames real.
 pub mod rnr {
-    /// Old module.
-    pub mod oldmod {
+    /// New module.
+    pub mod newmod {
         /// Inner.
         pub fn inner() {}
     }
 }
 
 /// Renamed.
-pub fn old_fn() {}
+pub fn new_fn() {}
 
 /// Visibility.
-pub fn vis() {}
+pub(crate) fn vis() {}
 
 /// Param added.
-pub fn pa(a: i32) {}
+pub fn pa(a: i32, b: i32) {}
 
 /// Generic added.
-pub fn ga<T>(a: T) {}
+pub fn ga<T, U>(a: T) {}
 
 /// Generic added.
 pub fn ga2<T>(a: T) {}
@@ -95,21 +94,28 @@ pub fn ga2<T>(a: T) {}
 pub trait Tr {
     /// One.
     fn one(&self);
+    /// Two.
+    fn two(&self);
 }
 
 /// Trait with default.
 pub trait TrD {
     /// One.
     fn one(&self);
+    /// Two.
+    fn two(&self) {}
 }
 
 /// Enum.
 pub enum En {
     /// A.
     A,
+    /// B.
+    B,
 }
 
 /// Enum non exhaustive.
+#[non_exhaustive]
 pub enum EnNe {
     /// A.
     A,
@@ -119,56 +125,55 @@ pub enum EnNe {
 pub enum EnRm {
     /// A.
     A,
-    /// B.
-    B,
 }
 
 /// Fields.
 pub struct Fs {
     /// A.
     pub a: i32,
+    /// B.
+    pub b: i32,
 }
 
 /// Fields removed.
 pub struct FsRm {
     /// A.
     pub a: i32,
-    /// B.
-    pub b: i32,
 }
 
 /// Deprecated.
+#[deprecated(note = "use other")]
 pub fn dep() {}
 
-/// Original.
+/// A much longer description of the function.
 pub fn doc_only() {}
 
 /// Const.
-pub const LIMIT: i32 = 10;
+pub const LIMIT: i32 = 20;
 
 /// Return.
-pub fn ret() -> i32 { 0 }
+pub fn ret() -> i64 { 0 }
 
 /// Async.
-pub fn asy() {}
+pub async fn asy() {}
 
 /// Unsafe.
-pub fn uns() {}
+pub unsafe fn uns() {}
 
 /// Impl trait.
-pub fn it(a: Vec<i32>) {}
+pub fn it(a: impl IntoIterator<Item = i32>) {}
 
 /// Lifetime.
-pub fn lt<'a>(a: &'a str) -> &'a str { a }
+pub fn lt(a: &str) -> &str { a }
 
 /// Unit struct.
-pub struct Us;
+pub struct Us(i32);
 
 /// Mut.
-pub fn mu(a: &Vec<i32>) {}
+pub fn mu(a: &mut Vec<i32>) {}
 
 /// Option.
-pub fn op(a: i32) {}
+pub fn op(a: Option<i32>) {}
 
 /// Dyn.
-pub fn dy(a: Box<dyn std::fmt::Debug>) {}
+pub fn dy(a: Box<dyn std::fmt::Debug + Send>) {}
