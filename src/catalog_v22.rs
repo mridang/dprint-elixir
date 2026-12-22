@@ -36,33 +36,34 @@ pub mod nb {
         a
     }
     /// Struct whose const parameter is renamed.
-    pub struct CgR<const N: usize>;
+    pub struct CgR<const M: usize>;
     /// Struct whose fields are reordered.
     pub struct Reord {
-        /// The a.
-        pub a: u32,
         /// The b.
         pub b: String,
+        /// The a.
+        pub a: u32,
     }
-    /// Struct that moves into a submodule.
-    pub struct MovedS;
+    pub mod sub22 {
+        /// Struct that moves into a submodule.
+        pub struct MovedS;
+    }
+    pub use self::sub22::MovedS;
     /// Function whose where clause moves inline.
-    pub fn wh2<T>(a: T)
-    where
-        T: Clone,
-    {
-    }
+    pub fn wh2<T: Clone>(a: T) {}
     /// Function whose parameter becomes mutable.
-    pub fn mutp(a: u32) {}
+    pub fn mutp(mut a: u32) {}
     /// Struct whose derives are reordered.
-    #[derive(Debug, Clone)]
+    #[derive(Clone, Debug)]
     pub struct DrOrder;
     /// Struct that gains a doc alias.
+    #[doc(alias = "other")]
     pub struct Aliased;
     /// Function that becomes private from crate-private.
-    pub(crate) fn crate_fn() {}
+    fn crate_fn() {}
     /// Struct that gains a re-export alias.
     pub struct ReexT;
+    pub use self::ReexT as ReexAlias;
 }
 
 /// Breaking changes.
