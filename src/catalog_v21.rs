@@ -102,29 +102,37 @@ pub mod fb {
     use super::*;
 
     /// Function that tightens a bound.
-    pub fn tighten<T: Clone>(a: T) {}
+    pub fn tighten<T: Clone + Send>(a: T) {}
     /// Struct that gains a lifetime parameter.
-    pub struct GainsLt {
-        _p: PhantomData<u32>,
+    pub struct GainsLt<'a> {
+        _p: PhantomData<&'a u32>,
     }
     /// Trait that gains a required method.
-    pub trait ReqNew {}
+    pub trait ReqNew {
+        /// New method.
+        fn m(&self);
+    }
     /// Enum whose struct variant gains a field.
     pub enum VarAdd {
         /// The a.
         A {
             /// The x.
             x: u32,
+            /// The y.
+            y: u32,
         },
     }
     /// Tuple struct that gains a public field.
-    pub struct Tup2(pub u32);
+    pub struct Tup2(pub u32, pub u32);
     /// Struct that gains a public field.
     pub struct Exh {
         /// The a.
         pub a: u32,
+        /// The b.
+        pub b: u32,
     }
     /// Enum that becomes non-exhaustive.
+    #[non_exhaustive]
     pub enum GainsNonExh {
         /// The a.
         A,
@@ -132,56 +140,55 @@ pub mod fb {
     /// Enum whose tuple variant fields reorder.
     pub enum TupVar {
         /// The a.
-        A(u32, String),
+        A(String, u32),
     }
     /// Function whose impl Trait bound changes.
-    pub fn it(a: impl Clone) {}
+    pub fn it(a: impl Copy) {}
     /// Struct that loses a const parameter.
-    pub struct Cg2<const N: usize, const M: usize>;
+    pub struct Cg2<const N: usize>;
     /// Trait that becomes unsafe.
-    pub trait UT {}
+    pub unsafe trait UT {}
     /// Function that becomes async.
-    pub fn af() -> u32 {
+    pub async fn af() -> u32 {
         1
     }
     /// Function that becomes crate-private.
-    pub fn to_crate() {}
+    pub(crate) fn to_crate() {}
     mod inner21 {
         /// Struct that is re-exported elsewhere.
         pub struct Rex;
     }
-    pub use self::inner21::Rex;
+
     /// Module that receives the re-export.
-    pub mod elsewhere {}
+    pub mod elsewhere {
+        pub use super::inner21::Rex;
+    }
     /// Iterator whose item type changes.
     pub struct It;
 
     impl Iterator for It {
-        type Item = u32;
-        fn next(&mut self) -> Option<u32> {
+        type Item = u64;
+        fn next(&mut self) -> Option<u64> {
             None
         }
     }
     /// Trait whose associated const type changes.
     pub trait CT {
         /// The const.
-        const C: u32;
+        const C: u64;
     }
     /// Struct that loses Clone.
-    #[derive(Clone)]
     pub struct DrClone;
     /// Struct that loses Debug.
-    #[derive(Debug)]
     pub struct DrDebug;
     /// Struct that loses PartialEq.
-    #[derive(PartialEq)]
     pub struct DrEq;
     /// Struct that loses Sync.
     pub struct SyncLoss {
-        _p: PhantomData<u32>,
+        _p: PhantomData<std::cell::Cell<u32>>,
     }
     /// Function whose error type changes.
-    pub fn res() -> Result<u32, String> {
+    pub fn res() -> Result<u32, u32> {
         Ok(1)
     }
     /// Struct whose method takes a mutable receiver.
@@ -189,19 +196,19 @@ pub mod fb {
 
     impl RecvB {
         /// The method.
-        pub fn m(&self) {}
+        pub fn m(&mut self) {}
     }
     /// Struct whose field type changes.
     pub struct FieldTy {
         /// The a.
-        pub a: u32,
+        pub a: i32,
     }
     /// Function that stops being const.
-    pub const fn cf() -> u32 {
+    pub fn cf() -> u32 {
         1
     }
     /// Function whose parameter becomes owned.
-    pub fn sp(a: &str) {}
+    pub fn sp(a: String) {}
     /// Struct that gains a bound.
-    pub struct Bounded<T>(pub T);
+    pub struct Bounded<T: Clone>(pub T);
 }
