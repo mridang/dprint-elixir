@@ -41,22 +41,27 @@ pub mod nb {
     pub struct Priv {
         /// The public field.
         pub a: u32,
-        b: u32,
+        /// The second field.
+        pub b: u32,
     }
     /// Struct that gains a derive.
+    #[derive(Debug)]
     pub struct Dbg;
     /// Function that becomes deprecated.
+    #[deprecated]
     pub fn dep() {}
     /// Struct that gains an associated constant.
     pub struct Ac;
     impl Ac {
         /// The first constant.
         pub const ONE: u32 = 1;
+        /// The second constant.
+        pub const TWO: u32 = 2;
     }
     /// Struct that gains a default type parameter.
-    pub struct Dflt<T>(pub T);
+    pub struct Dflt<T = u32>(pub T);
     /// Function that relaxes the Sized bound.
-    pub fn unsz<T>(x: &T) {}
+    pub fn unsz<T: ?Sized>(x: &T) {}
     /// Module with two items.
     pub mod gl {
         /// First item.
@@ -64,10 +69,8 @@ pub mod nb {
         /// Second item.
         pub struct G2;
     }
-    /// Re-export of the first item.
-    pub use self::gl::G1;
-    /// Re-export of the second item.
-    pub use self::gl::G2;
+    /// Re-export of the items.
+    pub use self::gl::*;
 }
 
 /// Changes that are breaking.
