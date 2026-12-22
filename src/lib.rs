@@ -16,6 +16,7 @@ pub mod catalog_extra;
 pub mod catalog_v20;
 pub mod catalog_v21;
 pub mod catalog_v22;
+pub mod catalog_v23;
 pub mod ast;
 pub mod convert;
 pub mod format;
