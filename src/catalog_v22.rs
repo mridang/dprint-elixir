@@ -8,31 +8,45 @@ pub mod nb {
     use super::*;
 
     /// Function whose parameter gains an underscore.
-    pub fn pat(a: u32) {}
+    pub fn pat(_a: u32) {}
     /// Function that gains track_caller.
+    #[track_caller]
     pub fn tc() {}
     /// Struct that gains a local trait impl.
     pub struct GainsImpl;
+    /// New trait.
+    pub trait NewTr {
+        /// The method.
+        fn nt(&self) {}
+    }
+
+    impl NewTr for GainsImpl {}
     /// Function whose return type gains a path.
-    pub fn path_ret() -> Vec<u32> {
-        Vec::new()
+    pub fn path_ret() -> std::vec::Vec<u32> {
+        std::vec::Vec::new()
     }
     /// Struct whose private field changes type.
     pub struct PrivTy {
         /// The x.
         pub x: u32,
-        hid: u32,
+        hid: u64,
     }
     /// Struct that gains a From impl.
     pub struct FromU8;
+
+    impl From<u8> for FromU8 {
+        fn from(_: u8) -> Self {
+            FromU8
+        }
+    }
     /// Constant whose expression changes.
-    pub const SIX: u32 = 6;
+    pub const SIX: u32 = 2 * 3;
     /// Function whose type parameter is renamed.
-    pub fn gp<T>(a: T) {}
+    pub fn gp<U>(a: U) {}
     /// Struct whose type parameter is renamed.
-    pub struct GS<T>(pub T);
+    pub struct GS<U>(pub U);
     /// Function whose lifetime parameter is renamed.
-    pub fn lt<'a>(a: &'a str) -> &'a str {
+    pub fn lt<'b>(a: &'b str) -> &'b str {
         a
     }
     /// Struct whose const parameter is renamed.
