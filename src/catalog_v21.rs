@@ -8,33 +8,47 @@ pub mod nb {
     use super::*;
 
     /// Function that loosens a bound.
-    pub fn loosen<T: Clone + Send>(a: T) {}
+    pub fn loosen<T: Clone>(a: T) {}
     /// Function that drops an explicit lifetime.
-    pub fn drop_lt<'a>(a: &'a str) -> &'a str {
+    pub fn drop_lt(a: &str) -> &str {
         a
     }
     /// Trait that gains a generic method for sized types.
-    pub trait GenSized {}
+    pub trait GenSized {
+        /// New method.
+        fn g<T>(&self, a: T)
+        where
+            Self: Sized,
+        {
+        }
+    }
     /// Tuple struct with a private field that gains another.
-    pub struct TupHidden(u32);
+    pub struct TupHidden(u32, u32);
     /// Struct that gains a Default impl.
     pub struct GainsDefaultImpl;
+
+    impl Default for GainsDefaultImpl {
+        fn default() -> Self {
+            GainsDefaultImpl
+        }
+    }
     /// Struct that gains PartialEq.
+    #[derive(PartialEq)]
     pub struct GainsEq;
     /// Struct whose crate-private field becomes public.
     pub struct FieldVis {
-        pub(crate) a: u32,
+        pub a: u32,
     }
     /// Function that becomes async.
-    pub fn fut() -> impl std::future::Future<Output = u32> {
-        async { 1 }
+    pub async fn fut() -> u32 {
+        1
     }
     /// Struct whose method becomes const.
     pub struct ConstM;
 
     impl ConstM {
         /// The method.
-        pub fn m(&self) -> u32 {
+        pub const fn m(&self) -> u32 {
             1
         }
     }
@@ -43,58 +57,61 @@ pub mod nb {
 
     impl RecvM {
         /// The method.
-        pub fn m(&mut self) {}
+        pub fn m(&self) {}
     }
     /// Enum that gains Clone.
+    #[derive(Clone)]
     pub enum GainsClone {
         /// The a.
         A,
     }
     /// Struct that gains Eq and Hash.
-    #[derive(PartialEq)]
+    #[derive(PartialEq, Eq, Hash)]
     pub struct GainsEqHash;
     /// Struct that is the target of a new re-export.
     pub struct Target;
     /// Module that gains a re-export.
-    pub mod alias_home {}
+    pub mod alias_home {
+        pub use super::Target;
+    }
     /// Struct that loosens a bound on an impl.
     pub struct Gated<T>(pub T);
 
-    impl<T: Clone> Gated<T> {
+    impl<T> Gated<T> {
         /// The method.
         pub fn get(&self) -> &T {
             &self.0
         }
     }
     /// Struct that gains a default const parameter.
-    pub struct Cg<const N: usize>;
+    pub struct Cg<const N: usize = 4>;
     /// Function that loosens a where clause.
     pub fn wh<T>(a: T)
     where
-        T: Clone + std::fmt::Debug,
+        T: Clone,
     {
     }
     /// Struct that gains must_use.
+    #[must_use]
     pub struct GainsMustUse;
-    /// Function that is hidden and removed.
-    #[doc(hidden)]
-    pub fn hidden_gone() {}
-    mod priv_a {
+    mod priv_b {
         /// Struct reached through a private module.
         pub struct Ren;
     }
-    pub use self::priv_a::Ren;
+    pub use self::priv_b::Ren;
     /// Struct that gains Send.
     pub struct NoSend(*const u8);
+
+    unsafe impl Send for NoSend {}
     /// Function whose impl Trait parameter becomes generic.
-    pub fn ia(a: impl Clone) {}
+    pub fn ia<T: Clone>(a: T) {}
     /// Trait whose method parameter is renamed.
     pub trait ParamRen {
         /// The method.
-        fn m(&self, old: u32);
+        fn m(&self, fresh: u32);
     }
     /// Alias that gains a default type parameter.
-    pub type TA<T> = Vec<T>;
+    pub type TA<T = u32> = Vec<T>;
 }
 
 /// Breaking changes.
