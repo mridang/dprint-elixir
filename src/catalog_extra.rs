@@ -5,23 +5,15 @@
 pub mod ex {
     /// Struct whose Clone impl is removed.
     pub struct ManualClone;
-
-    impl Clone for ManualClone {
-        fn clone(&self) -> Self {
-            ManualClone
-        }
-    }
     mod inner {
         /// Type that is re-exported under an alias.
         pub struct Aliased;
     }
-    pub use self::inner::Aliased as OldAlias;
+    pub use self::inner::Aliased as NewAlias;
     /// Struct whose associated constant is removed.
     pub struct Assoc;
 
     impl Assoc {
-        /// Constant that is removed.
-        pub const GONE: u32 = 1;
         /// Associated function that becomes a method.
         pub fn new() -> Assoc {
             Assoc
