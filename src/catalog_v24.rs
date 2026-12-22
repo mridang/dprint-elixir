@@ -8,34 +8,38 @@ pub mod nb {
     use super::*;
 
     /// Function that gains must_use.
+    #[must_use]
     pub fn mu() -> u32 {
         1
     }
     /// Function that gains inline.
+    #[inline]
     pub fn inl() {}
     /// Function that becomes const.
-    pub fn cf() -> u32 {
+    pub const fn cf() -> u32 {
         1
     }
     /// Trait whose method gains a default body.
     pub trait Defb {
         /// The method.
-        fn m(&self);
+        fn m(&self) {}
     }
     /// Trait that gains a method with a default body.
     pub trait Gains {
         /// The first method.
         fn a(&self) {}
+        /// The second method.
+        fn b(&self) {}
     }
     /// Function whose bound is loosened.
-    pub fn loose<T: Clone + fmt::Debug>(x: T) {}
+    pub fn loose<T: Clone>(x: T) {}
     /// Constant whose reference lifetime is spelled out.
-    pub const GREETING: &str = "hi";
+    pub const GREETING: &'static str = "hi";
     /// Struct whose method names its own type.
     pub struct SelfP;
     impl SelfP {
         /// The method.
-        pub fn same(&self, o: &SelfP) {}
+        pub fn same(&self, o: &Self) {}
     }
     /// Struct whose private field becomes public.
     pub struct Priv {
