@@ -1,0 +1,22 @@
+name: Semver Checks
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  semver:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions-rs/toolchain@v1
+        with:
+          profile: minimal
+          toolchain: stable
+      - uses: taiki-e/install-action@cargo-semver-checks
+      - name: Run
+        run: cargo semver-checks --baseline-rev "${{ github.event.pull_request.base.sha }}" 2>&1 | tee semver.txt || true

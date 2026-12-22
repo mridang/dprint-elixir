@@ -14,3 +14,6 @@ tree-sitter-elixir = { git = "https://github.com/elixir-lang/tree-sitter-elixir"
 unicode-ident = "1"
 unicode-normalization = "0.1"
 unicode-segmentation = "1"
+
+[features]
+extra = []
