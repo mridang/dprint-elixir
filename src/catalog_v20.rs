@@ -134,6 +134,44 @@ pub mod nb {
     pub mod grows {
         /// Function that stays.
         pub fn stays() {}
+        /// Function that is new.
+        pub fn fresh() {}
+    }
+    /// Function that is new.
+    pub fn added() {}
+    /// Struct that is new.
+    pub struct NewStruct;
+    /// Enum that is new.
+    pub enum NewEnum {
+        /// The a.
+        A,
+    }
+    /// Trait that is new.
+    pub trait NewTrait {}
+    /// Constant that is new.
+    pub const NEW_CONST: u32 = 1;
+    /// Static that is new.
+    pub static NEW_STATIC: u32 = 1;
+    /// Alias that is new.
+    pub type NewAlias = u32;
+    /// Module that is new.
+    pub mod new_mod {}
+    /// Macro that is new.
+    #[macro_export]
+    macro_rules! new_macro {
+        () => {};
+    }
+    /// Function behind a feature.
+    #[cfg(feature = "extra")]
+    pub fn gated() {}
+    /// Hidden function.
+    #[doc(hidden)]
+    pub fn hidden_new() {}
+    /// Enum that is new and non-exhaustive.
+    #[non_exhaustive]
+    pub enum NewOpen {
+        /// The a.
+        A,
     }
     // ANCHOR-ADD
 }
