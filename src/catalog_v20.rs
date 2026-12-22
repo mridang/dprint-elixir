@@ -78,53 +78,80 @@ pub mod nb {
     pub struct Copyable;
     /// Struct that gains a Display impl.
     pub struct Printable;
+
+    impl std::fmt::Display for Printable {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            Ok(())
+        }
+    }
     /// Struct that gains a private field.
     pub struct PrivField {
         v: u32,
+        w: u32,
     }
     /// Struct whose private field is renamed.
     pub struct PrivRename {
-        old: u32,
+        fresh: u32,
     }
     /// Non-exhaustive struct that gains a public field.
     #[non_exhaustive]
     pub struct OpenStruct {
         /// The a.
         pub a: u32,
+        /// The b.
+        pub b: u32,
     }
     /// Non-exhaustive enum that gains a variant.
     #[non_exhaustive]
     pub enum Open {
         /// The a.
         A,
+        /// The b.
+        B,
     }
     /// Struct that gains a method.
     pub struct Methods;
+
+    impl Methods {
+        /// New method.
+        pub fn m(&self) {}
+    }
     /// Trait that gains a provided method.
-    pub trait Prov {}
+    pub trait Prov {
+        /// New method.
+        fn m(&self) {}
+    }
     /// Trait that gains an associated const with a default.
-    pub trait ConstDefault {}
+    pub trait ConstDefault {
+        /// New constant.
+        const C: u32 = 1;
+    }
     /// Trait whose method gains a default body.
     pub trait GainsDefault {
         /// The method.
-        fn m(&self);
+        fn m(&self) {}
     }
     /// Trait that loses a supertrait.
-    pub trait LosesSuper: Clone {}
+    pub trait LosesSuper {}
     /// Struct that loses a bound.
-    pub struct Unbound<T: Clone>(pub T);
+    pub struct Unbound<T>(pub T);
     /// Struct that stops being non-exhaustive.
-    #[non_exhaustive]
     pub struct StopsNonExh {
         /// The a.
         pub a: u32,
     }
     /// Constant whose value changes.
-    pub const VALUE: u32 = 1;
+    pub const VALUE: u32 = 2;
     /// Function that moves into a submodule and stays re-exported.
-    pub fn moved() {}
+    pub use self::inner::moved;
+    mod inner {
+        /// Function that moved.
+        pub fn moved() {}
+    }
     /// Function that is renamed and keeps the old name as an alias.
-    pub fn old_name() {}
+    pub fn new_name() {}
+    /// Old name kept for compatibility.
+    pub use self::new_name as old_name;
     /// Constructor that gains a builder.
     pub struct Cfg {
         /// The a.
