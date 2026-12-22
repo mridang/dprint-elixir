@@ -12,69 +12,75 @@ pub mod nb {
     pub fn anchor() {}
     /// Function whose body changes.
     pub fn body() -> u32 {
-        1
+        let a = 1;
+        a + 1
     }
     /// Function that is renamed privately.
     pub fn uses_private() -> u32 {
-        private_old()
+        private_new()
     }
-    fn private_old() -> u32 {
+    fn private_new() -> u32 {
         1
     }
-    /// Function that is first.
-    pub fn first() {}
     /// Function that is second.
     pub fn second() {}
-    /// Function whose doc changes.
+    /// Function that is first.
+    pub fn first() {}
+    /// Function whose documentation has new words and an `example`.
     pub fn doc() {}
     /// Function that becomes const.
     pub const fn_marker: u32 = 0;
     /// Function that becomes const fn.
-    pub fn to_const() -> u32 {
+    pub const fn to_const() -> u32 {
         1
     }
     /// Function that stops being unsafe.
-    pub unsafe fn to_safe() {}
+    pub fn to_safe() {}
     /// Function whose parameter is renamed.
-    pub fn rename(old: u32) {}
+    pub fn rename(fresh: u32) {}
     /// Function whose mutable reference parameter becomes shared.
-    pub fn widen_ref(a: &mut u32) {}
+    pub fn widen_ref(a: &u32) {}
     /// Function whose boxed parameter loses Send.
-    pub fn widen_box(a: Box<dyn Fn() + Send>) {}
+    pub fn widen_box(a: Box<dyn Fn()>) {}
     /// Function whose return type becomes a concrete iterator.
-    pub fn narrow_iter() -> impl Iterator<Item = u32> {
+    pub fn narrow_iter() -> std::vec::IntoIter<u32> {
         vec![1u32].into_iter()
     }
     /// Function whose boxed return gains Send.
-    pub fn narrow_box() -> Box<dyn Fn()> {
+    pub fn narrow_box() -> Box<dyn Fn() + Send> {
         Box::new(|| {})
     }
     /// Function whose returned string gets a static lifetime.
-    pub fn narrow_str<'a>() -> &'a str {
+    pub fn narrow_str() -> &'static str {
         "a"
     }
     /// Function that gains a lifetime parameter.
-    pub fn gains_lifetime(a: &str) -> usize {
+    pub fn gains_lifetime<'a>(a: &'a str) -> usize {
         a.len()
     }
     /// Function that becomes public.
-    pub(crate) fn to_pub() {}
+    pub fn to_pub() {}
     /// Function that gains deprecation.
+    #[deprecated]
     pub fn deprecated() {}
     /// Function that gains must_use.
+    #[must_use]
     pub fn must_use() -> u32 {
         1
     }
     /// Function that gains inline.
+    #[inline]
     pub fn inlined() {}
     /// Struct that gains a type parameter with a default.
-    pub struct DefaultParam<T> {
+    pub struct DefaultParam<T, U = u32> {
         v: T,
+        u: PhantomData<U>,
     }
     /// Struct that gains Debug.
+    #[derive(Debug)]
     pub struct Derived;
     /// Struct that gains Copy.
-    #[derive(Clone)]
+    #[derive(Clone, Copy)]
     pub struct Copyable;
     /// Struct that gains a Display impl.
     pub struct Printable;
