@@ -57,7 +57,7 @@ pub mod nb {
     }
     /// Static whose initializer changes.
     pub static STI: u32 = 1;
-    /// Module with an item.
+    /// Module with an item, described at more length.
     pub mod inl {
         /// Item that is re-exported.
         pub struct Item;
@@ -65,35 +65,41 @@ pub mod nb {
     /// Re-export of the item.
     pub use self::inl::Item;
     /// Function that gains cold.
+    #[cold]
     pub fn cold() {}
     /// Struct with a manual Clone.
+    #[derive(Clone)]
     pub struct ManualClone;
-    impl Clone for ManualClone {
-        fn clone(&self) -> Self {
-            ManualClone
-        }
-    }
     /// Enum that gains Default.
+    #[derive(Default)]
     pub enum GainsDef {
         /// The first.
+        #[default]
         First,
         /// The second.
         Second,
     }
     /// Struct that gains PartialOrd.
-    #[derive(PartialEq)]
+    #[derive(PartialEq, PartialOrd)]
     pub struct GainsOrd(pub u32);
     /// Struct that gains an associated constant.
     pub struct AC;
+    impl AC {
+        /// The constant.
+        pub const NEW: u32 = 1;
+    }
     /// Struct that has a trait impl in this module.
     pub struct ImplMoved;
     /// Trait for the impl.
     pub trait ImplTr {}
-    impl ImplTr for ImplMoved {}
+    mod elsewhere {
+        use super::*;
+        impl ImplTr for ImplMoved {}
+    }
     /// Alias that gains a default.
-    pub type AD<T> = Vec<T>;
+    pub type AD<T = u32> = Vec<T>;
     /// Function whose bounds are reordered.
-    pub fn bounds<T: Clone + fmt::Debug>(a: T) {}
+    pub fn bounds<T: fmt::Debug + Clone>(a: T) {}
     /// Re-exports in one order.
     pub mod reex {
         /// First.
@@ -101,7 +107,13 @@ pub mod nb {
         /// Second.
         pub struct R2;
     }
-    pub use self::reex::{R1, R2};
+    pub use self::reex::{R2, R1};
+}
+
+/// New macro.
+#[macro_export]
+macro_rules! v23_new {
+    () => {};
 }
 
 /// Changes that are breaking.
