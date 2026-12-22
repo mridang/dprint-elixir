@@ -113,28 +113,22 @@ pub mod br {
         /// The a.
         A = 1,
         /// The b.
-        B = 2,
+        B = 3,
     }
     /// Tuple struct whose fields are reordered.
-    pub struct TupR(pub u32, pub String);
+    pub struct TupR(pub String, pub u32);
     /// Struct whose type parameters are swapped.
-    pub struct Pair<A, B>(pub A, pub B);
+    pub struct Pair<B, A>(pub A, pub B);
     /// Function whose array parameter length changes.
-    pub fn arr(a: [u32; 3]) {}
+    pub fn arr(a: [u32; 4]) {}
     /// Function that becomes visible only to the parent.
-    pub fn vis() {}
+    pub(super) fn vis() {}
     /// Struct that implements Iterator.
     pub struct It;
-    impl Iterator for It {
-        type Item = u32;
-        fn next(&mut self) -> Option<u32> {
-            None
-        }
-    }
     /// Trait whose type parameter has a default.
-    pub trait TDef<X = u32> {}
+    pub trait TDef<X> {}
     /// Module that is renamed.
-    pub mod oldname {
+    pub mod newname {
         /// Function in it.
         pub fn f() {}
     }
@@ -143,8 +137,6 @@ pub mod br {
         /// Item re-exported.
         pub struct Thing;
     }
-    /// Re-export of the item.
-    pub use self::src::Thing;
     /// Struct that moves.
     pub struct Movable;
     /// Constant that becomes a static.
