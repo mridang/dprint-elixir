@@ -145,33 +145,37 @@ pub mod br {
     }
     /// Re-export of the item.
     pub use self::src::Thing;
-    /// Struct that moves.
-    pub struct Movable;
+    /// Module that gains it.
+    pub mod newhome {
+        /// Struct that moves.
+        pub struct Movable;
+    }
     /// Constant that becomes a static.
-    pub const CS: u32 = 1;
+    pub static CS: u32 = 1;
     /// Enum with a variant.
     pub enum EV {
         /// The variant.
+        #[non_exhaustive]
         V {
             /// The field.
             x: u32,
         },
     }
     /// Function whose generic parameter narrows.
-    pub fn narrow(a: impl Into<String>) {}
+    pub fn narrow(a: String) {}
     /// Enum with a repr.
-    #[repr(u8)]
+    #[repr(u16)]
     pub enum Rp {
         /// The a.
         A,
     }
     /// Alias whose target changes.
-    pub type AT = u32;
+    pub type AT = u64;
     /// Struct with an associated function.
     pub struct AF;
     impl AF {
         /// The function.
-        pub fn make() -> u32 {
+        pub fn make(&self) -> u32 {
             0
         }
     }
@@ -179,5 +183,7 @@ pub mod br {
     pub trait Obj {
         /// The method.
         fn m(&self);
+        /// Generic method.
+        fn g<T>(&self, t: T) {}
     }
 }
