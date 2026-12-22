@@ -70,37 +70,32 @@ pub mod fb {
     use super::*;
 
     /// Struct that becomes crate-private.
-    pub struct ToCrate;
+    pub(crate) struct ToCrate;
     /// Struct whose method becomes private.
     pub struct PrivM;
 
     impl PrivM {
         /// The method.
-        pub fn m(&self) {}
+        fn m(&self) {}
     }
     /// Trait whose method parameter type changes.
     pub trait TP {
         /// The method.
-        fn m(&self, a: u32);
+        fn m(&self, a: u64);
     }
     /// Enum whose variant is renamed.
     pub enum VRen {
-        /// The old.
-        Old,
+        /// The new.
+        New,
     }
     /// Struct that loses Copy.
-    #[derive(Clone, Copy)]
+    #[derive(Clone)]
     pub struct LCopy;
     /// Struct that loses Default.
     pub struct LDef;
 
-    impl Default for LDef {
-        fn default() -> Self {
-            LDef
-        }
-    }
     /// Struct that loses Hash.
-    #[derive(PartialEq, Eq, Hash)]
+    #[derive(PartialEq, Eq)]
     pub struct LHash;
     /// Static whose type changes.
     pub static ST: u32 = 1;
