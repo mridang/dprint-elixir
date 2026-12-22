@@ -8,61 +8,63 @@ pub mod nb {
     use super::*;
 
     /// Trait that gains a defaulted type parameter.
-    pub trait TD<X> {
+    pub trait TD<X = u32> {
         /// The method.
         fn m(&self, x: X);
     }
     /// Module that is renamed and re-exported under the old name.
-    pub mod oldmod {
+    pub mod newmod {
         /// Function in the module.
         pub fn inner() {}
     }
+    pub use self::newmod as oldmod;
     /// Struct whose receiver is spelled differently.
     pub struct Recv;
     impl Recv {
         /// The method.
-        pub fn m(&self) {}
+        pub fn m(self: &Self) {}
     }
     /// Function whose boxed trait object gains a static bound.
-    pub fn boxed() -> Box<dyn Fn()> {
+    pub fn boxed() -> Box<dyn Fn() + 'static> {
         Box::new(|| {})
     }
     /// Function whose lifetime becomes elided.
-    pub fn lt<'a>(a: &'a str) -> &'a str {
+    pub fn lt(a: &str) -> &str {
         a
     }
     /// Struct whose constructor returns Self.
     pub struct Ctor;
     impl Ctor {
         /// The constructor.
-        pub fn new() -> Ctor {
+        pub fn new() -> Self {
             Ctor
         }
     }
     /// Alias whose target path changes.
-    pub type AliasP = Vec<u32>;
+    pub type AliasP = std::vec::Vec<u32>;
     /// Enum whose discriminants become explicit.
     pub enum Disc {
         /// The a.
-        A,
+        A = 0,
         /// The b.
-        B,
+        B = 1,
     }
     /// Constant length of an array.
     pub const LEN: usize = 3;
     /// Struct with an array field.
     pub struct Arr {
         /// The points.
-        pub pts: [u32; 3],
+        pub pts: [u32; LEN],
     }
     /// Static whose initializer changes.
-    pub static STI: u32 = 1;
+    pub static STI: u32 = 2;
     /// Module with an item.
     pub mod inl {
         /// Item that is re-exported.
         pub struct Item;
     }
     /// Re-export of the item.
+    #[doc(inline)]
     pub use self::inl::Item;
     /// Function that gains cold.
     pub fn cold() {}
