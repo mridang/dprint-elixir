@@ -171,9 +171,9 @@ pub mod qual {
     where
         T: Sized;
     /// Struct whose type parameter loses its default.
-    pub struct G6<T = u32>(pub T);
+    pub struct G6<T>(pub T);
     /// Struct whose const parameter changes type.
-    pub struct G7<const N: usize>;
+    pub struct G7<const N: u8>;
     /// Struct that loses a lifetime parameter.
     pub struct G8<'a>(pub &'a str);
 }
@@ -232,6 +232,7 @@ pub mod ty {
         A(u32),
     }
     /// Struct that becomes non-exhaustive.
+    #[non_exhaustive]
     pub struct NonExhStruct {
         /// The field.
         pub a: u32,
@@ -242,7 +243,6 @@ pub mod ty {
         A,
     }
     /// Struct that stops being non-exhaustive.
-    #[non_exhaustive]
     pub struct NonExhRemoved {
         /// The field.
         pub a: u32,
@@ -266,19 +266,19 @@ pub mod tr {
     /// Trait whose method gains a default.
     pub trait DefaultAdded {
         /// The method.
-        fn m(&self);
+        fn m(&self) {}
     }
     /// Trait whose method loses its default.
     pub trait DefaultRemoved {
         /// The method.
-        fn m(&self) {}
+        fn m(&self);
     }
     /// Trait that becomes unsafe.
     pub trait BecomesUnsafe {}
     /// Trait whose associated type bound changes.
     pub trait AssocBound {
         /// The type.
-        type T: Clone;
+        type T: Copy;
     }
     /// Trait that gains a type parameter.
     pub trait GenericAdded {}
@@ -337,7 +337,6 @@ pub mod vis {
         /// Type that is re-exported.
         pub struct Reexported;
     }
-    pub use self::hidden::Reexported;
     /// Enum that loses its repr.
     #[repr(u8)]
     pub enum Repr {
@@ -357,7 +356,7 @@ pub mod vis {
     /// Function that moves to another module.
     pub fn moved() {}
     /// Constant whose value changes.
-    pub const VALUE: u32 = 1;
+    pub const VALUE: u32 = 2;
     /// Constant whose type changes.
     pub const TYPED: u32 = 1;
 }
