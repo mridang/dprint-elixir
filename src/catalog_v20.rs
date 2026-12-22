@@ -146,100 +146,91 @@ pub mod fb {
     pub struct AutoSend {
         /// The value.
         pub v: u32,
-        _p: PhantomData<u32>,
+        _p: PhantomData<std::rc::Rc<u32>>,
     }
     /// Enum whose struct variant field is renamed.
     pub enum VarField {
         /// The a.
         A {
             /// The x.
-            x: u32,
+            y: u32,
         },
     }
     /// Function whose map parameter changes type.
-    pub fn map_param(a: HashMap<String, u32>) {}
+    pub fn map_param(a: BTreeMap<String, u32>) {}
     /// Struct whose field changes from Vec to boxed slice.
     pub struct VecField {
         /// The items.
-        pub items: Vec<u32>,
+        pub items: Box<[u32]>,
     }
     /// Struct whose tuple field becomes private.
-    pub struct TupPriv(pub u32);
+    pub struct TupPriv(u32);
     /// Non-exhaustive enum that loses a variant.
     #[non_exhaustive]
     pub enum OpenLoses {
         /// The a.
         A,
-        /// The b.
-        B,
     }
     /// Struct whose method becomes unsafe.
     pub struct Meth;
 
     impl Meth {
         /// The method.
-        pub fn m(&self) {}
+        pub unsafe fn m(&self) {}
     }
     /// Trait that loses an associated type.
     pub trait LosesType {
-        /// The type.
-        type T;
     }
     /// Trait that loses an associated const.
     pub trait LosesConst {
-        /// The const.
-        const C: u32;
     }
     /// Trait whose method gains a generic parameter.
     pub trait MethodGeneric {
         /// The method.
-        fn m(&self, a: u32);
+        fn m<T>(&self, a: u32);
     }
     /// Static that becomes mutable.
-    pub static STATIC: u32 = 1;
+    pub static mut STATIC: u32 = 1;
     /// Constant that becomes a static.
-    pub const CONST: u32 = 1;
+    pub static CONST: u32 = 1;
     /// Alias whose target changes.
-    pub type Alias = u32;
+    pub type Alias = u64;
     /// Enum whose repr changes.
-    #[repr(u8)]
+    #[repr(u16)]
     pub enum ReprWidth {
         /// The a.
         A = 1,
     }
     /// Function whose generic parameters swap.
-    pub fn generics<A, B>(a: A, b: B) {}
+    pub fn generics<B, A>(a: A, b: B) {}
     /// Struct that loses a From impl.
     pub struct FromImpl;
-
-    impl From<u32> for FromImpl {
-        fn from(a: u32) -> Self {
-            FromImpl
-        }
-    }
     /// Trait that becomes dyn-incompatible.
     pub trait NotDyn {
         /// The method.
         fn m(&self);
+        /// Constructor.
+        fn make() -> Self;
     }
     /// Trait that gains a Send supertrait.
-    pub trait SupSend {}
+    pub trait SupSend: Send {}
     /// Struct whose generic parameters swap.
-    pub struct Swapped<A, B>(pub A, pub B);
+    pub struct Swapped<B, A>(pub A, pub B);
     /// Enum whose variant becomes non-exhaustive.
     pub enum VarNonExh {
         /// The a.
+        #[non_exhaustive]
         A {
             /// The x.
             x: u32,
         },
     }
     /// Function that returns a vector instead of an iterator.
-    pub fn ret_iter() -> impl Iterator<Item = u32> {
-        vec![1u32].into_iter()
+    pub fn ret_iter() -> Vec<u32> {
+        vec![1u32]
     }
     /// Function whose BTreeMap parameter becomes a HashMap.
-    pub fn btree(a: BTreeMap<String, u32>) {}
+    pub fn btree(a: HashMap<String, u32>) {}
     /// Function that loses a default via a trait bound on Self.
     pub trait SelfSized {
         /// The method.
