@@ -75,14 +75,15 @@ pub mod br {
     use super::*;
 
     /// Function that becomes unsafe.
-    pub fn uns() {}
+    pub unsafe fn uns() {}
     /// Function that becomes async.
-    pub fn asy() -> u32 {
+    pub async fn asy() -> u32 {
         1
     }
     /// Function whose parameter becomes a mutable reference.
-    pub fn refm(x: &u32) {}
+    pub fn refm(x: &mut u32) {}
     /// Struct that becomes non-exhaustive.
+    #[non_exhaustive]
     pub struct Ne {
         /// The field.
         pub a: u32,
@@ -91,19 +92,21 @@ pub mod br {
     pub trait Req {
         /// The first method.
         fn a(&self);
+        /// The second method.
+        fn b(&self);
     }
     /// Function that gains a type parameter.
-    pub fn gadd(x: u32) {}
+    pub fn gadd<T>(x: u32) {}
     /// Function whose error type changes.
-    pub fn errt() -> Result<u32, String> {
+    pub fn errt() -> Result<u32, u32> {
         Ok(1)
     }
     /// Function that loses const.
-    pub const fn lc() -> u32 {
+    pub fn lc() -> u32 {
         1
     }
     /// Constant that becomes a static.
-    pub const CS: u32 = 1;
+    pub static CS: u32 = 1;
     /// Tuple struct that gains a field.
-    pub struct Tup(pub u32);
+    pub struct Tup(pub u32, pub u32);
 }
